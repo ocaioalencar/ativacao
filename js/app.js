@@ -31,7 +31,7 @@
 
     let currentMode = 'home'; // 'home' | 'ativar' | 'desativar'
     let teamMembers = [
-      { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'SGT', name: 'MARCO', phone: '96981071549' }
+      { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'CB', name: 'CAIO', phone: '96991630544' }
     ];
 
     // ==================== NAVEGAÇÃO ====================
@@ -483,6 +483,11 @@ ${membersLines}${obsSection}${phonesSection}
               name,
               phone: idx === 0 ? (m.phone || '').replace(/\D/g, '') : ''
             };
+          });
+          // Migração do integrante de exemplo antigo (SGT MARCO) para CB CAIO.
+          teamMembers = teamMembers.map(m => {
+            const isOldExample = (m.name === 'MARCO' || m.name === 'SGT MARCO') && m.rank === 'SGT' && m.phone === '96981071549';
+            return isOldExample ? { ...m, rank: 'CB', name: 'CAIO', phone: '96991630544' } : m;
           });
         }
       } catch (e) {
