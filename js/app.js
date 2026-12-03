@@ -638,7 +638,7 @@
         const dalEl = document.getElementById('input-dal');
         const djdText = djdEl ? djdEl.value.trim() : '';
         const dalText = dalEl ? dalEl.value.trim() : '';
-        desativarSections = `\n\n⚡ OCORRÊNCIAS QUE GERARAM B.O: ${comBOCount}${comBOLines.length ? '\n' + comBOLines.join('\n') : ''}\n⚡ OCORRÊNCIAS QUE NÃO GERARAM B.O: ${semBOCount}${semBOLines.length ? '\n' + semBOLines.join('\n') : ''}${patrulhamentoText ? `\n\n*PATRULHAMENTO:*\n${patrulhamentoText}` : ''}\n\n*ABORDAGENS:*\n🚙 Veículo quatro rodas: ${pad2(abordagens.quatroRodas)}\n🛵 Veículo duas rodas: ${pad2(abordagens.duasRodas)}\n🧍 Pessoas a pé: ${pad2(abordagens.pe)}${djdText ? `\n\n⚡ À DJD: ${djdText}` : ''}${dalText ? `\n⚡ À DAL: ${dalText}` : ''}`;
+        desativarSections = `\n\n⚡ OCORRÊNCIAS QUE GERARAM B.O: ${comBOCount}${comBOLines.length ? '\n' + comBOLines.join('\n') : ''}\n⚡ OCORRÊNCIAS QUE NÃO GERARAM B.O: ${semBOCount}${semBOLines.length ? '\n' + semBOLines.join('\n') : ''}${patrulhamentoText ? `\n\n*PATRULHAMENTO:*\n${patrulhamentoText}` : ''}\n\n*ABORDAGENS:*\n🚙 Veículo quatro rodas: ${pad2(abordagens.quatroRodas)}\n🛵 Veículo duas rodas: ${pad2(abordagens.duasRodas)}\n🧍 Pessoas a pé: ${pad2(abordagens.pe)}${`\n\n⚡ À DJD: ${djdText || 'S/A'}`}${`\n⚡ À DAL: ${dalText || 'S/A'}`}`;
       }
 
       const obsSection = currentMode === 'desativar'
