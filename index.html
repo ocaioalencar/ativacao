@@ -631,17 +631,20 @@
         const isFirst = index === 0;
         const phoneFieldHtml = isFirst
           ? `
-            <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 flex items-center gap-2">
-              <span class="text-xs text-amber-400 font-bold shrink-0">📱 Tel. 1º:</span>
-              <input
-                type="tel"
-                inputmode="numeric"
-                value="${escapeAttr(formatPhoneBR(member.phone || ''))}"
-                oninput="updateMemberPhone(${member.id}, this)"
-                placeholder="Ex: (96) 9 8107-1549"
-                maxlength="16"
-                class="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-lg px-3 py-1.5 text-xs font-mono text-white outline-none"
-              />
+            <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-amber-400 font-bold shrink-0">📱 Tel. 1º:</span>
+                <input
+                  type="tel"
+                  inputmode="numeric"
+                  value="${escapeAttr(formatPhoneBR(member.phone || ''))}"
+                  oninput="updateMemberPhone(${member.id}, this)"
+                  placeholder="Ex: (99) 9 9999-9999"
+                  maxlength="16"
+                  class="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-lg px-3 py-1.5 text-xs font-mono text-white outline-none"
+                />
+              </div>
+              <p class="text-[11px] text-slate-400">Digite apenas números</p>
             </div>
           `
           : '';
