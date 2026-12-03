@@ -334,7 +334,7 @@
             : '';
           return `<div class="flex items-center gap-2">
             ${numeroHtml}
-            <input type="text" value="${escapeAttr(item.descricao || '')}" oninput="updateOccItem('${kind}', ${item.id}, 'descricao', this.value)" placeholder="Natureza" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+            <input type="text" value="${escapeAttr(item.descricao || '')}" oninput="updateOccItem('${kind}', ${item.id}, 'descricao', this.value)" placeholder="${kind === 'comBO' ? 'Natureza' : 'Breve descrição'}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
             ${removeBtnHtml}
           </div>`;
         }).join('');
