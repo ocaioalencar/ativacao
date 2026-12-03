@@ -404,9 +404,11 @@
       'Sábado'
     ];
 
+    const RANKS = ['CEL', 'TC', 'MAJ', 'CAP', 'TEN', 'ST', 'SGT', 'CB', 'SD'];
+
     let currentMode = 'home'; // 'home' | 'ativar' | 'desativar'
     let teamMembers = [
-      { id: Date.now() + 1, role: 'CMT', name: 'SGT MARCO', phone: '96981071549' }
+      { id: Date.now() + 1, role: 'CMT', rank: 'SGT', name: 'MARCO', phone: '96981071549' }
     ];
 
     // ==================== NAVEGAÇÃO ====================
@@ -570,6 +572,7 @@
       teamMembers.push({
         id: Date.now() + Math.random(),
         role: 'MOT',
+        rank: '',
         name: '',
         phone: ''
       });
@@ -591,6 +594,13 @@
       const member = teamMembers.find(m => m.id === id);
       if (!member) return;
       member.role = role;
+      updatePreview();
+    }
+
+    function updateMemberRank(id, rank) {
+      const member = teamMembers.find(m => m.id === id);
+      if (!member) return;
+      member.rank = rank;
       updatePreview();
     }
 
@@ -679,6 +689,23 @@
                 <option value="ARM" ${member.role === 'ARM' ? 'selected' : ''}>ARM</option>
               </select>
 
+              <select
+                onchange="updateMemberRank(${member.id}, this.value)"
+                aria-label="Patente"
+                class="bg-tactical-800 border border-slate-700 focus:border-amber-500 rounded-lg px-2.5 py-2 text-xs font-extrabold text-amber-400 outline-none shrink-0"
+              >
+                <option value="" ${!member.rank ? 'selected' : ''}>PATENTE</option>
+                <option value="CEL" ${member.rank === 'CEL' ? 'selected' : ''}>CEL</option>
+                <option value="TC" ${member.rank === 'TC' ? 'selected' : ''}>TC</option>
+                <option value="MAJ" ${member.rank === 'MAJ' ? 'selected' : ''}>MAJ</option>
+                <option value="CAP" ${member.rank === 'CAP' ? 'selected' : ''}>CAP</option>
+                <option value="TEN" ${member.rank === 'TEN' ? 'selected' : ''}>TEN</option>
+                <option value="ST" ${member.rank === 'ST' ? 'selected' : ''}>ST</option>
+                <option value="SGT" ${member.rank === 'SGT' ? 'selected' : ''}>SGT</option>
+                <option value="CB" ${member.rank === 'CB' ? 'selected' : ''}>CB</option>
+                <option value="SD" ${member.rank === 'SD' ? 'selected' : ''}>SD</option>
+              </select>
+
               <input
                 type="text"
                 value="${escapeAttr(member.name || '')}"
@@ -736,7 +763,11 @@
         : `KM inicial: ${kmInicial}`;
 
       const membersLines = teamMembers.map((m, idx) => {
-        const namePart = (m.name || '').trim().toUpperCase() || '________';
+        const baseName = (m.name || '').trim().toUpperCase();
+        const rankPart = (m.rank || '').trim().toUpperCase();
+        const namePart = baseName
+          ? (rankPart && !baseName.startsWith(rankPart + ' ') ? `${rankPart} ${baseName}` : baseName)
+          : (rankPart || '________');
         const phonePart = (idx === 0 && (m.phone || '').trim()) ? ` ${formatPhoneBR(m.phone)}` : '';
         const spacing = m.role === 'MOT' ? ' ' : '  ';
         return `*${m.role}*:${spacing}${namePart}${phonePart}`;
@@ -785,6 +816,7 @@ ${membersLines}${obsSection}${phonesSection}
         teamMembers: teamMembers.map((m, idx) => ({
           id: m.id,
           role: m.role,
+          rank: m.rank || '',
           name: m.name,
           phone: idx === 0 ? (m.phone || '') : ''
         }))
@@ -818,12 +850,20 @@ ${membersLines}${obsSection}${phonesSection}
         if (typeof data.obs === 'string') document.getElementById('input-obs').value = data.obs;
 
         if (Array.isArray(data.teamMembers) && data.teamMembers.length > 0) {
-          teamMembers = data.teamMembers.map((m, idx) => ({
-            id: m.id || (Date.now() + idx),
-            role: m.role || 'CMT',
-            name: (m.name || '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s.']/g, '').toUpperCase(),
-            phone: idx === 0 ? (m.phone || '').replace(/\D/g, '') : ''
-          }));
+          teamMembers = data.teamMembers.map((m, idx) => {
+            const cleanName = (m.name || '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s.']/g, '').toUpperCase();
+            const savedRank = (m.rank || '').trim().toUpperCase();
+            const rankFromName = RANKS.find(r => cleanName === r || cleanName.startsWith(r + ' '));
+            const rank = savedRank || rankFromName || '';
+            const name = (rankFromName && !savedRank) ? cleanName.slice(rankFromName.length).trim() : cleanName;
+            return {
+              id: m.id || (Date.now() + idx),
+              role: m.role || 'CMT',
+              rank,
+              name,
+              phone: idx === 0 ? (m.phone || '').replace(/\D/g, '') : ''
+            };
+          });
         }
       } catch (e) {
         document.getElementById('input-date').value = '2026-12-02';
@@ -858,7 +898,7 @@ ${membersLines}${obsSection}${phonesSection}
       document.getElementById('input-km-final').value = '';
       document.getElementById('input-obs').value = '';
       teamMembers = [
-        { id: Date.now() + 1, role: 'CMT', name: '', phone: '' }
+        { id: Date.now() + 1, role: 'CMT', rank: '', name: '', phone: '' }
       ];
       handleCiaChange();
       renderTeamList();
