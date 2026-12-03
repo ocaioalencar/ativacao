@@ -35,7 +35,7 @@
     ];
 
     let vehicles = [
-      { id: Date.now() + 2, vtr: '5625', kmInicial: '48.915', kmFinal: '', abastecimento: 'Não houve' }
+      { id: Date.now() + 2, vtr: '5625', kmInicial: '48.915', kmFinal: '', abastecimento: 'Não houve', fuelLevel: null }
     ];
 
     // Relatório da desativação: ocorrências (com/sem BO) e abordagens.
@@ -113,7 +113,7 @@
 
     // ==================== VIATURAS DINÂMICAS ====================
     function addVehicle() {
-      vehicles.push({ id: Date.now() + Math.random(), vtr: '', kmInicial: '', kmFinal: '', abastecimento: 'Não houve' });
+      vehicles.push({ id: Date.now() + Math.random(), vtr: '', kmInicial: '', kmFinal: '', abastecimento: 'Não houve', fuelLevel: null });
       renderVehicles();
       updatePreview();
     }
@@ -153,6 +153,89 @@
       updatePreview();
     }
 
+    // ==================== NÍVEL DE COMBUSTÍVEL (DESATIVAR) ====================
+    // Tanque arrastável: o usuário toca/arrasta no tanque para definir o nível.
+    let fuelDragId = null;
+
+    function fuelLevelClass(pct) {
+      if (pct <= 25) return 'low';
+      if (pct <= 50) return 'mid';
+      return 'high';
+    }
+
+    function setFuelLevel(id, pct) {
+      const vehicle = vehicles.find(v => v.id === id);
+      if (!vehicle) return;
+      vehicle.fuelLevel = Math.max(0, Math.min(100, pct));
+      updateFuelGauge(id);
+      updatePreview();
+    }
+
+    function updateFuelGauge(id) {
+      const vehicle = vehicles.find(v => v.id === id);
+      if (!vehicle) return;
+      const fillEl = document.getElementById(`fuel-fill-${id}`);
+      const textEl = document.getElementById(`fuel-level-text-${id}`);
+      const tankEl = document.getElementById(`fuel-tank-${id}`);
+      if (vehicle.fuelLevel === null || vehicle.fuelLevel === undefined) {
+        if (fillEl) { fillEl.style.height = '0%'; fillEl.className = 'fuel-fill'; }
+        if (textEl) textEl.textContent = '—';
+        if (tankEl && typeof tankEl.setAttribute === 'function') tankEl.setAttribute('aria-valuenow', '0');
+        return;
+      }
+      if (fillEl) {
+        fillEl.style.height = `${vehicle.fuelLevel}%`;
+        fillEl.className = `fuel-fill ${fuelLevelClass(vehicle.fuelLevel)}`;
+      }
+      if (textEl) textEl.textContent = `${vehicle.fuelLevel}%`;
+      if (tankEl && typeof tankEl.setAttribute === 'function') tankEl.setAttribute('aria-valuenow', String(vehicle.fuelLevel));
+    }
+
+    function updateFuelFromEvent(event, id) {
+      const tankEl = document.getElementById(`fuel-tank-${id}`);
+      if (!tankEl) return;
+      const rect = tankEl.getBoundingClientRect();
+      if (!rect || !rect.height) return;
+      const clientY = (event.clientY !== undefined) ? event.clientY : 0;
+      let pct = ((rect.bottom - clientY) / rect.height) * 100;
+      pct = Math.round(Math.max(0, Math.min(100, pct)) / 5) * 5;
+      setFuelLevel(id, pct);
+    }
+
+    function startFuelDrag(event, id) {
+      event.preventDefault();
+      fuelDragId = id;
+      updateFuelFromEvent(event, id);
+      if (document.addEventListener) {
+        document.addEventListener('pointermove', onFuelDragMove);
+        document.addEventListener('pointerup', endFuelDrag, { once: true });
+        document.addEventListener('pointercancel', endFuelDrag, { once: true });
+      }
+    }
+
+    function onFuelDragMove(event) {
+      if (fuelDragId === null) return;
+      updateFuelFromEvent(event, fuelDragId);
+    }
+
+    function endFuelDrag() {
+      fuelDragId = null;
+      if (document.removeEventListener) document.removeEventListener('pointermove', onFuelDragMove);
+    }
+
+    function fuelGaugeKey(event, id) {
+      const vehicle = vehicles.find(v => v.id === id);
+      if (!vehicle) return;
+      const current = (typeof vehicle.fuelLevel === 'number') ? vehicle.fuelLevel : 0;
+      if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        setFuelLevel(id, current + 5);
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setFuelLevel(id, current - 5);
+      }
+    }
+
     function kmRodadoInfo(vehicle) {
       const iniNum = parseKmNumber(vehicle.kmInicial || '');
       const fimNum = parseKmNumber(vehicle.kmFinal || '');
@@ -183,6 +266,9 @@
       container.innerHTML = vehicles.map((vehicle, index) => {
         const isDesativar = currentMode === 'desativar';
         const rodado = kmRodadoInfo(vehicle);
+        const fuelLevel = (typeof vehicle.fuelLevel === 'number') ? vehicle.fuelLevel : null;
+        const fuelPct = fuelLevel === null ? 0 : fuelLevel;
+        const fuelText = fuelLevel === null ? '—' : `${fuelLevel}%`;
         const removeBtnHtml = vehicles.length > 1
           ? `<button type="button" onclick="removeVehicle(${vehicle.id})" title="Remover viatura" class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>`
           : '';
@@ -201,6 +287,18 @@
                 <option value="Não houve" ${vehicle.abastecimento === 'Não houve' ? 'selected' : ''}>Não houve</option>
                 <option value="Sim (30L)" ${vehicle.abastecimento === 'Sim (30L)' ? 'selected' : ''}>Sim (30L)</option>
               </select>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-sm font-semibold text-slate-200">⛽ Nível de combustível:</label>
+              <div class="flex items-center gap-3">
+                <div id="fuel-tank-${vehicle.id}" class="fuel-tank" tabindex="0" role="slider" aria-label="Nível de combustível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${fuelPct}" onpointerdown="startFuelDrag(event, ${vehicle.id})" onkeydown="fuelGaugeKey(event, ${vehicle.id})">
+                  <div id="fuel-fill-${vehicle.id}" class="fuel-fill ${fuelLevel === null ? '' : fuelLevelClass(fuelLevel)}" style="height: ${fuelPct}%"></div>
+                </div>
+                <div>
+                  <div id="fuel-level-text-${vehicle.id}" class="text-xl font-mono font-bold text-amber-400">${fuelText}</div>
+                  <div class="text-xs text-slate-400">Arraste no tanque<br>para ajustar o nível</div>
+                </div>
+              </div>
             </div>`
           : '';
         return `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-3">
@@ -596,6 +694,7 @@
           const diff = fimNum - iniNum;
           if (fimNum > 0 && diff >= 0) lines.push(`KM rodado: ${diff.toLocaleString('pt-BR')} km`);
           lines.push(`Abastecimento: ${vehicle.abastecimento || 'Não houve'}`);
+          if (typeof vehicle.fuelLevel === 'number') lines.push(`Nível de combustível: ${vehicle.fuelLevel}%`);
           return lines.join('\n');
         }
         return `VTR: ${vtrText}\nKM inicial: ${kmIniText}`;
@@ -713,7 +812,7 @@ ${membersLines}${obsSection}${phonesSection}
         vtr: (vehicles[0] && vehicles[0].vtr) || '',
         kmInicial: (vehicles[0] && vehicles[0].kmInicial) || '',
         kmFinal: (vehicles[0] && vehicles[0].kmFinal) || '',
-        vehicles: vehicles.map(v => ({ id: v.id, vtr: v.vtr || '', kmInicial: v.kmInicial || '', kmFinal: v.kmFinal || '', abastecimento: v.abastecimento || 'Não houve' })),
+        vehicles: vehicles.map(v => ({ id: v.id, vtr: v.vtr || '', kmInicial: v.kmInicial || '', kmFinal: v.kmFinal || '', abastecimento: v.abastecimento || 'Não houve', fuelLevel: (typeof v.fuelLevel === 'number' ? v.fuelLevel : null) })),
         obs: saveFieldValue('input-obs', 'obs'),
         ativarObs: saveFieldValue('input-ativar-obs', 'ativarObs'),
         occComBO: { has: occComBO.has, items: occComBO.items.map(i => ({ id: i.id, numero: i.numero || '', descricao: i.descricao || '' })) },
@@ -779,7 +878,8 @@ ${membersLines}${obsSection}${phonesSection}
             vtr: (v.vtr || '').replace(/\D/g, ''),
             kmInicial: formatKmValue(v.kmInicial || ''),
             kmFinal: formatKmValue(v.kmFinal || ''),
-            abastecimento: (v.abastecimento === 'Sim (30L)' ? 'Sim (30L)' : 'Não houve')
+            abastecimento: (v.abastecimento === 'Sim (30L)' ? 'Sim (30L)' : 'Não houve'),
+            fuelLevel: (typeof v.fuelLevel === 'number' ? Math.max(0, Math.min(100, v.fuelLevel)) : null)
           }));
         } else if (data.vtr || data.kmInicial || data.kmFinal) {
           // Formato antigo: uma única VTR/KM salva solta.
@@ -788,7 +888,8 @@ ${membersLines}${obsSection}${phonesSection}
             vtr: (data.vtr || '').replace(/\D/g, ''),
             kmInicial: formatKmValue(data.kmInicial || ''),
             kmFinal: formatKmValue(data.kmFinal || ''),
-            abastecimento: 'Não houve'
+            abastecimento: 'Não houve',
+            fuelLevel: null
           }];
         }
 
@@ -850,7 +951,7 @@ ${membersLines}${obsSection}${phonesSection}
       const ativarObsEl = document.getElementById('input-ativar-obs');
       if (ativarObsEl) ativarObsEl.value = '';
       vehicles = [
-        { id: Date.now() + 2, vtr: '', kmInicial: '', kmFinal: '', abastecimento: 'Não houve' }
+        { id: Date.now() + 2, vtr: '', kmInicial: '', kmFinal: '', abastecimento: 'Não houve', fuelLevel: null }
       ];
       occComBO = { has: false, items: [{ id: Date.now() + 3, numero: '', descricao: '' }] };
       occSemBO = { has: false, items: [{ id: Date.now() + 4, numero: '', descricao: '' }] };

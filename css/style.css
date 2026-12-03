@@ -4,3 +4,44 @@
 input[type="date"] {
   color-scheme: dark;
 }
+
+/* Nível de combustível (desativar): tanque arrastável. */
+.fuel-tank {
+  position: relative;
+  width: 72px;
+  height: 110px;
+  flex-shrink: 0;
+  border: 2px solid #475569;
+  border-radius: 12px;
+  background-color: #020617;
+  background-image: linear-gradient(to top, rgb(148 163 184 / 0.35) 1px, transparent 1px);
+  background-size: 100% 25%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.fuel-tank:active {
+  cursor: grabbing;
+}
+.fuel-tank:focus-visible {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgb(245 158 11 / 0.35);
+}
+.fuel-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  transition: height 0.08s linear;
+}
+.fuel-fill.high {
+  background: linear-gradient(to top, #059669, #34d399);
+}
+.fuel-fill.mid {
+  background: linear-gradient(to top, #d97706, #fbbf24);
+}
+.fuel-fill.low {
+  background: linear-gradient(to top, #e11d48, #fb7185);
+}
