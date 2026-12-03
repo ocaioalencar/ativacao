@@ -177,6 +177,12 @@
       const fillEl = document.getElementById(`fuel-fill-${id}`);
       const textEl = document.getElementById(`fuel-level-text-${id}`);
       const tankEl = document.getElementById(`fuel-tank-${id}`);
+      const warnEl = document.getElementById(`fuel-warning-${id}`);
+      const isReserve = (typeof vehicle.fuelLevel === 'number') && vehicle.fuelLevel <= 25;
+      if (warnEl) {
+        warnEl.textContent = isReserve ? '⚠️ RESERVA' : '';
+        warnEl.classList.toggle('hidden', !isReserve);
+      }
       if (vehicle.fuelLevel === null || vehicle.fuelLevel === undefined) {
         if (fillEl) { fillEl.style.height = '0%'; fillEl.className = 'fuel-fill'; }
         if (textEl) textEl.textContent = '—';
@@ -269,6 +275,7 @@
         const fuelLevel = (typeof vehicle.fuelLevel === 'number') ? vehicle.fuelLevel : null;
         const fuelPct = fuelLevel === null ? 0 : fuelLevel;
         const fuelText = fuelLevel === null ? '—' : `${fuelLevel}%`;
+        const fuelIsReserve = fuelLevel !== null && fuelLevel <= 25;
         const removeBtnHtml = vehicles.length > 1
           ? `<button type="button" onclick="removeVehicle(${vehicle.id})" title="Remover viatura" class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>`
           : '';
@@ -296,6 +303,7 @@
                 </div>
                 <div>
                   <div id="fuel-level-text-${vehicle.id}" class="text-xl font-mono font-bold text-amber-400">${fuelText}</div>
+                  <div id="fuel-warning-${vehicle.id}" class="text-xs font-bold text-rose-400${fuelIsReserve ? '' : ' hidden'}">${fuelIsReserve ? '⚠️ RESERVA' : ''}</div>
                   <div class="text-xs text-slate-400">Arraste no tanque<br>para ajustar o nível</div>
                 </div>
               </div>
@@ -694,7 +702,7 @@
           const diff = fimNum - iniNum;
           if (fimNum > 0 && diff >= 0) lines.push(`KM rodado: ${diff.toLocaleString('pt-BR')} km`);
           lines.push(`Abastecimento: ${vehicle.abastecimento || 'Não houve'}`);
-          if (typeof vehicle.fuelLevel === 'number') lines.push(`Nível de combustível: ${vehicle.fuelLevel}%`);
+          if (typeof vehicle.fuelLevel === 'number') lines.push(`Nível de combustível: ${vehicle.fuelLevel}%${vehicle.fuelLevel <= 25 ? ' ⚠️ RESERVA' : ''}`);
           return lines.join('\n');
         }
         return `VTR: ${vtrText}\nKM inicial: ${kmIniText}`;
