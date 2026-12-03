@@ -30,7 +30,6 @@
     }
 
     let currentMode = 'home'; // 'home' | 'ativar' | 'desativar'
-    let rankError = false; // true depois de tentar prosseguir com patente em "ESCOLHA"
     let teamMembers = [
       { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'SGT', name: 'MARCO', phone: '96981071549' }
     ];
@@ -158,7 +157,7 @@
         id: Date.now() + Math.random(),
         role: 'MOT',
         roles: ['MOT'],
-        rank: '',
+        rank: 'SD',
         name: '',
         phone: ''
       });
@@ -211,12 +210,10 @@
       updatePreview();
     }
 
-    function updateMemberRank(id, rank, selectEl) {
+    function updateMemberRank(id, rank) {
       const member = teamMembers.find(m => m.id === id);
       if (!member) return;
       member.rank = rank;
-      if (selectEl) selectEl.classList.remove('rank-error');
-      if (rank && teamMembers.every(m => (m.rank || '').trim())) rankError = false;
       updatePreview();
     }
 
@@ -309,11 +306,10 @@
               ${rolesHtml}${addRoleBtnHtml}
 
               <select
-                onchange="updateMemberRank(${member.id}, this.value, this)"
+                onchange="updateMemberRank(${member.id}, this.value)"
                 aria-label="Patente"
-                class="bg-tactical-800 border border-slate-700 focus:border-amber-500 rounded-lg px-2.5 py-2 text-xs font-extrabold text-amber-400 outline-none shrink-0${rankError && !member.rank ? ' rank-error' : ''}"
+                class="bg-tactical-800 border border-slate-700 focus:border-amber-500 rounded-lg px-2.5 py-2 text-xs font-extrabold text-amber-400 outline-none shrink-0"
               >
-                <option value="" ${!member.rank ? 'selected' : ''}>ESCOLHA</option>
                 <option value="CEL" ${member.rank === 'CEL' ? 'selected' : ''}>CEL</option>
                 <option value="TC" ${member.rank === 'TC' ? 'selected' : ''}>TC</option>
                 <option value="MAJ" ${member.rank === 'MAJ' ? 'selected' : ''}>MAJ</option>
@@ -322,7 +318,7 @@
                 <option value="ST" ${member.rank === 'ST' ? 'selected' : ''}>ST</option>
                 <option value="SGT" ${member.rank === 'SGT' ? 'selected' : ''}>SGT</option>
                 <option value="CB" ${member.rank === 'CB' ? 'selected' : ''}>CB</option>
-                <option value="SD" ${member.rank === 'SD' ? 'selected' : ''}>SD</option>
+                <option value="SD" ${member.rank === 'SD' || !member.rank ? 'selected' : ''}>SD</option>
               </select>
 
               <input
@@ -383,7 +379,7 @@
 
       const membersLines = teamMembers.map((m, idx) => {
         const baseName = (m.name || '').trim().toUpperCase();
-        const rankPart = (m.rank || '').trim().toUpperCase();
+        const rankPart = (m.rank || 'SD').trim().toUpperCase();
         const namePart = baseName
           ? (rankPart && !baseName.startsWith(rankPart + ' ') ? `${rankPart} ${baseName}` : baseName)
           : (rankPart || '________');
@@ -475,7 +471,7 @@ ${membersLines}${obsSection}${phonesSection}
             const cleanName = (m.name || '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s.']/g, '').toUpperCase();
             const savedRank = (m.rank || '').trim().toUpperCase();
             const rankFromName = RANKS.find(r => cleanName === r || cleanName.startsWith(r + ' '));
-            const rank = savedRank || rankFromName || '';
+            const rank = savedRank || rankFromName || 'SD';
             const name = (rankFromName && !savedRank) ? cleanName.slice(rankFromName.length).trim() : cleanName;
             const savedRoles = Array.isArray(m.roles) ? m.roles.filter(r => ROLES.includes(r)) : [];
             const roles = savedRoles.length ? savedRoles : (m.role ? [m.role] : ['CMT']);
@@ -513,7 +509,6 @@ ${membersLines}${obsSection}${phonesSection}
     }
 
     function resetCurrentForm() {
-      rankError = false;
       document.getElementById('select-cia').value = '1ªCIA / PORTO-GRANDE';
       document.getElementById('input-custom-cia').value = '';
       document.getElementById('custom-cia-counter').textContent = '0/20';
@@ -523,7 +518,7 @@ ${membersLines}${obsSection}${phonesSection}
       document.getElementById('input-km-final').value = '';
       document.getElementById('input-obs').value = '';
       teamMembers = [
-        { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: '', name: '', phone: '' }
+        { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'SD', name: '', phone: '' }
       ];
       handleCiaChange();
       renderTeamList();
@@ -531,28 +526,8 @@ ${membersLines}${obsSection}${phonesSection}
       showToast('Campos reiniciados!', '🧹');
     }
 
-    // ==================== VALIDAÇÃO DA PATENTE ====================
-    // "ESCOLHA" (sem patente) é sempre uma escolha inválida: não dá para
-    // copiar nem enviar no WhatsApp sem escolher a patente de todos.
-    function validateRanks() {
-      if (teamMembers.every(m => (m.rank || '').trim())) {
-        rankError = false;
-        return true;
-      }
-      rankError = true;
-      renderTeamList();
-      showToast('Escolha a patente de todos os integrantes para continuar.', '⚠️');
-      const selects = document.querySelectorAll('#team-list select[aria-label="Patente"]');
-      const firstEmpty = Array.from(selects).find(el => !el.value);
-      if (firstEmpty) firstEmpty.focus();
-      const teamList = document.getElementById('team-list');
-      if (teamList) teamList.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return false;
-    }
-
     // ==================== COPIAR E WHATSAPP ====================
     function copyText() {
-      if (!validateRanks()) return;
       const text = generateMessageText();
       saveStateToStorage();
 
@@ -580,7 +555,6 @@ ${membersLines}${obsSection}${phonesSection}
     }
 
     function sendWhatsApp() {
-      if (!validateRanks()) return;
       const text = generateMessageText();
       saveStateToStorage();
       const url = `https://wa.me/?text=${encodeURIComponent(text)}`;

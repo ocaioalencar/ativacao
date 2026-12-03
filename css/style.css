@@ -4,9 +4,3 @@
 input[type="date"] {
   color-scheme: dark;
 }
-
-/* Patente ainda não escolhida (opção "ESCOLHA"): erro ao tentar prosseguir. */
-.rank-error {
-  border-color: #fb7185 !important;
-  box-shadow: 0 0 0 2px rgb(244 63 94 / 0.30);
-}
