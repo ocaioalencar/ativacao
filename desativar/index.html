@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7°BPM - ARAGUARI | Controle de Serviço</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css" />
+  <script src="../js/tailwind-config.js"></script>
+</head>
+<body data-mode="desativar" class="bg-gradient-to-b from-tactical-800/40 via-slate-950 to-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Toast de Notificação (substitui alert) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
+    <div class="bg-slate-900/95 backdrop-blur-md border border-amber-500/50 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+      <span id="toast-icon" class="text-emerald-400 text-lg">✓</span>
+      <span id="toast-msg" class="text-sm font-semibold">Mensagem copiada!</span>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Institucional -->
+  <header class="bg-tactical-900/90 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-30 shadow-xl">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <a href="../" class="flex items-center gap-3 group">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+          7°
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">7°BPM - ARAGUARI</h1>
+            <span class="text-[11px] bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold">24H</span>
+          </div>
+          <p class="text-xs text-slate-400">Controle Operacional • Ativação e Desativação</p>
+        </div>
+      </a>
+
+      <a id="btn-back" href="../" class="flex items-center gap-2 bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 text-sm font-semibold px-3.5 py-2 rounded-xl border border-slate-700 transition-all">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+        <span>Início</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ==================== TELA FORMULÁRIO (ativar / desativar) ==================== -->
+    <section id="view-form" class="space-y-6">
+      <!-- Barra Superior do Modo -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-tactical-900/90 backdrop-blur-md border border-slate-800 p-4 sm:p-5 rounded-2xl shadow-lg">
+        <div class="flex items-center gap-3">
+          <div id="mode-badge" class="w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+            🏁
+          </div>
+          <div>
+            <h2 id="form-page-title" class="text-lg sm:text-xl font-extrabold text-white">DESATIVAÇÃO DO SERVIÇO - 24H</h2>
+            <p id="form-page-subtitle" class="text-xs sm:text-sm text-slate-400">Informe o KM final e encerre o serviço do dia.</p>
+          </div>
+        </div>
+
+        <button type="button" onclick="resetCurrentForm()" class="self-end sm:self-center text-xs font-semibold bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 border border-slate-700 px-3.5 py-2 rounded-xl transition-all">
+          Limpar Campos
+        </button>
+      </div>
+
+      <!-- Grid Principal -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- COLUNA ESQUERDA: CAMPOS FIXOS E EDITÁVEIS (7 colunas) -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- Cabeçalho Fixo + Companhia + Data -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <!-- Cabeçalho Fixo -->
+            <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+              <span class="font-mono text-xs sm:text-sm font-bold text-amber-300">🚨7°BPM - ARAGUARI🚨</span>
+            </div>
+
+            <!-- Companhia / Localidade Editável -->
+            <div class="space-y-1.5">
+              <label for="select-cia" class="block text-sm font-semibold text-slate-200">
+                Companhia / Localidade
+              </label>
+              <select id="select-cia" onchange="handleCiaChange()" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm text-white outline-none transition-all">
+                <option value="1ªCIA / PORTO-GRANDE">1ªCIA / PORTO-GRANDE</option>
+                <option value="2ªCIA / PEDRA BRANCA">2ªCIA / PEDRA BRANCA</option>
+                <option value="3ªCIA / FERREIRA GOMES">3ªCIA / FERREIRA GOMES</option>
+                <option value="4ªCIA / TARTARUGALZINHO">4ªCIA / TARTARUGALZINHO</option>
+                <option value="4ªCIA / AMAPÁ">4ªCIA / AMAPÁ</option>
+                <option value="OUTROS">OUTROS</option>
+              </select>
+            </div>
+
+            <!-- Campo OUTROS (até 20 caracteres) -->
+            <div id="custom-cia-wrapper" class="hidden space-y-1.5 bg-slate-950/90 p-3.5 rounded-xl border border-amber-500/35">
+              <div class="flex items-center justify-between">
+                <label for="input-custom-cia" class="text-xs font-bold text-amber-400 uppercase">Localidade Personalizada (até 20 caracteres)</label>
+                <span id="custom-cia-counter" class="text-xs font-mono text-slate-400">0/20</span>
+              </div>
+              <input
+                type="text"
+                id="input-custom-cia"
+                maxlength="20"
+                oninput="handleCustomCiaInput()"
+                placeholder="Ex: DESTACAMENTO X"
+                class="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+              />
+            </div>
+
+            <!-- Bloco Fixo de Ativação/Desativação + Calendário -->
+            <div class="pt-1 space-y-2.5">
+              <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+                <span id="fixed-service-title" class="font-mono text-xs sm:text-sm font-bold text-slate-100">DESATIVAÇÃO DO SERVIÇO - 24H</span>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="input-date" class="block text-sm font-semibold text-slate-200">
+                  Data do Serviço
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                  <input
+                    type="date"
+                    id="input-date"
+                    onchange="updatePreview()"
+                    class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none [color-scheme:dark]"
+                  />
+                  <div class="bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 font-mono truncate">
+                    DIA <span id="formatted-date-badge" class="text-amber-400 font-semibold">02/12/2026 (Quarta - Feira )</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bloco Fixo *EQUIPE DE SERVIÇO:* + VTR + KM -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+              <span class="font-mono text-xs sm:text-sm font-bold text-slate-100">EQUIPE DE SERVIÇO:</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- VTR Editável -->
+              <div class="space-y-1.5">
+                <label for="input-vtr" class="block text-sm font-semibold text-slate-200">
+                  VTR:
+                </label>
+                <input
+                  type="text"
+                  id="input-vtr"
+                  inputmode="numeric"
+                  oninput="handleNumberOnlyInput(this)"
+                  placeholder="Ex: 5625"
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none"
+                />
+              </div>
+
+              <!-- KM Inicial Editável -->
+              <div class="space-y-1.5">
+                <label for="input-km-inicial" class="block text-sm font-semibold text-slate-200">
+                  KM inicial:
+                </label>
+                <input
+                  type="text"
+                  id="input-km-inicial"
+                  inputmode="numeric"
+                  oninput="handleKmInput(this)"
+                  placeholder="Ex: 48.915"
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none"
+                />
+              </div>
+
+              <!-- KM Final (Apenas em desativar) -->
+              <div id="km-final-wrapper" class="space-y-1.5">
+                <label for="input-km-final" class="block text-sm font-semibold text-rose-300">
+                  KM final:
+                </label>
+                <input
+                  type="text"
+                  id="input-km-final"
+                  inputmode="numeric"
+                  oninput="handleKmInput(this)"
+                  placeholder="Ex: 49.120"
+                  class="w-full bg-slate-950 border border-rose-500/40 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none"
+                />
+              </div>
+
+              <!-- KM Rodado Calculado (Apenas em desativar) -->
+              <div id="km-rodado-wrapper" class="space-y-1.5">
+                <label class="block text-sm font-semibold text-slate-400">KM rodado (Calculado)</label>
+                <div id="km-rodado-display" class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-3 text-sm font-mono text-amber-400 font-bold">
+                  0 km
+                </div>
+              </div>
+            </div>
+
+            <!-- Observações Opcionais (Apenas em desativar) -->
+            <div id="obs-wrapper" class="space-y-1.5 pt-1">
+              <label for="input-obs" class="block text-sm font-semibold text-slate-200">
+                Observações / Alterações <span class="text-xs text-slate-400 font-normal">(Opcional)</span>
+              </label>
+              <input
+                type="text"
+                id="input-obs"
+                oninput="updatePreview()"
+                placeholder="Ex: Sem alterações durante o turno."
+                class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+              />
+            </div>
+          </div>
+
+          <!-- Integrantes Dinâmicos -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-100">Integrantes da Equipe</h3>
+                <p class="text-xs text-slate-400">Telefone apenas no 1º integrante. Nome aceita apenas letras.</p>
+              </div>
+              <span id="team-count-badge" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-full font-semibold shrink-0">
+                1 integrante
+              </span>
+            </div>
+
+            <div id="team-list" class="space-y-3"></div>
+
+            <button type="button" onclick="addMember()" class="w-full py-3 px-4 rounded-xl border-2 border-dashed border-amber-500/45 hover:border-amber-400 bg-amber-500/5 hover:bg-amber-500/10 active:scale-[0.99] text-amber-400 font-bold text-sm flex items-center justify-center gap-2 transition-all">
+              <span class="text-lg leading-none">+</span> INCLUIR INTEGRANTE
+            </button>
+          </div>
+
+          <!-- Telefones Automáticos por Companhia + Rodapé Fixo -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div id="auto-phones-box" class="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3.5 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Telefones Vinculados à Unidade</span>
+                <span id="auto-phones-status" class="text-[11px] font-semibold text-emerald-300">Automático</span>
+              </div>
+              <p id="auto-phones-description" class="text-xs text-slate-300 font-mono"></p>
+            </div>
+
+            <!-- Rodapé Fixo -->
+            <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+              <span class="font-mono text-xs sm:text-sm font-bold text-amber-300">⚡🇧🇷 ARAGUARI 🇧🇷</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- COLUNA DIREITA: PRÉVIA EM TEMPO REAL E AÇÕES (5 colunas) -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+          <div class="bg-tactical-900/95 backdrop-blur-md border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+            <div class="bg-slate-950/90 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Prévia em Tempo Real</span>
+              </div>
+              <span class="text-[11px] text-slate-400 font-mono">WhatsApp</span>
+            </div>
+
+            <!-- Caixa estilo WhatsApp -->
+            <div class="p-4 bg-[#0b141a]">
+              <div class="bg-[#005c4b] text-[#e9edef] rounded-2xl rounded-tl-none p-4 shadow-md border border-emerald-700/30">
+                <pre id="whatsapp-preview" class="font-sans text-[13.5px] leading-relaxed whitespace-pre-wrap break-words select-all"></pre>
+              </div>
+            </div>
+
+            <!-- Botões Copiar Texto e Enviar no WhatsApp -->
+            <div class="p-4 bg-tactical-900 border-t border-slate-800 space-y-3">
+              <button type="button" onclick="copyText()" class="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>Copiar Texto</span>
+              </button>
+
+              <button type="button" onclick="sendWhatsApp()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/60 transition-all">
+                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                  <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/>
+                </svg>
+                <span>Enviar no WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>  </main>
+
+  <!-- Rodapé da Página -->
+  <footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-500">
+    7°BPM - ARAGUARI • Controle Operacional de Serviço
+  </footer>
+
+  <script src="../js/app.js"></script>
+</body>
+</html>
