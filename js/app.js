@@ -1,61 +1,35 @@
     // ==================== CONSTANTES E ESTADO ====================
     const STORAGE_KEY = 'bpm7_araguari_servico_v2';
 
-    // Ativação do Fiscal/Oficial: sem banco de dados — as gerações de cada
-    // localidade ficam salvas no navegador (localStorage), por dia.
-    const FISCAL_KEY = 'bpm7_fiscal_ativacoes_v1';
+    // Ativação do Fiscal/Oficial: sem banco de dados — o fiscal cola as
+    // ativações das localidades e o site filtra as informações.
     const FISCAL_CIAS = [
-      { key: '1ªCIA / PORTO-GRANDE', label: '1ª CIA/PORTO GRANDE' },
-      { key: '2ªCIA / PEDRA BRANCA', label: '2ª CIA/PEDRA BRANCA' },
-      { key: '3ªCIA / FERREIRA GOMES', label: '3ª CIA/FERREIRA GOMES' },
-      { key: '4ªCIA / TARTARUGALZINHO', label: '4ª CIA/TARTARUGALZINHO' },
-      { key: '4ªCIA / AMAPÁ', label: '4ª CIA/AMAPÁ' }
+      { key: '1ªCIA / PORTO-GRANDE', label: '1ª CIA/PORTO GRANDE', aliases: [] },
+      { key: '2ªCIA / PEDRA BRANCA', label: '2ª CIA/PEDRA BRANCA', aliases: ['2ªCIA-PBA/SNV', '2ªCIA / PBA/SNV'] },
+      { key: '3ªCIA / FERREIRA GOMES', label: '3ª CIA/FERREIRA GOMES', aliases: [] },
+      { key: '4ªCIA / TARTARUGALZINHO', label: '4ª CIA/TARTARUGALZINHO', aliases: ['4ªCIA/TARTARUGUALZINHO'] },
+      { key: '4ªCIA / AMAPÁ', label: '4ª CIA/AMAPÁ', aliases: [] }
     ];
 
-    function getFiscalStore() {
+    // Dados do fiscal/oficial (patente, nome, telefone e sobreaviso) ficam
+    // salvos no navegador do aparelho do fiscal.
+    const FISCAL_OFFICERS_KEY = 'bpm7_fiscal_oficiais_v1';
+    const FISCAL_PASTE_KEY = 'bpm7_fiscal_cola_v1';
+
+    function getFiscalOfficers() {
       try {
-        return JSON.parse(localStorage.getItem(FISCAL_KEY) || '{}');
+        return JSON.parse(localStorage.getItem(FISCAL_OFFICERS_KEY) || '{}');
       } catch (e) {
         return {};
       }
     }
 
-    function setFiscalStore(data) {
+    function setFiscalOfficers(data) {
       try {
-        localStorage.setItem(FISCAL_KEY, JSON.stringify(data));
+        localStorage.setItem(FISCAL_OFFICERS_KEY, JSON.stringify(data));
       } catch (e) {
         // Ignora indisponibilidade de storage
       }
-    }
-
-    // Salva a geração atual da aba /ativar como a última da localidade no dia.
-    // Chamado ao copiar ou enviar no WhatsApp. Retorna a CIA salva ou null.
-    function saveFiscalGeneration() {
-      if (currentMode !== 'ativar') return null;
-      const selectEl = document.getElementById('select-cia');
-      if (!selectEl) return null;
-      const cia = selectEl.value;
-      if (!FISCAL_CIAS.some(c => c.key === cia)) return null;
-      const store = getFiscalStore();
-      const today = getTodayISO();
-      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-      Object.keys(store).forEach(d => { if (d < cutoff) delete store[d]; });
-      if (!store[today]) store[today] = {};
-      const ativarObsEl = document.getElementById('input-ativar-obs');
-      store[today][cia] = {
-        savedAt: new Date().toISOString(),
-        vehicles: vehicles.map(v => ({ vtr: v.vtr || '', kmInicial: v.kmInicial || '' })),
-        teamMembers: teamMembers.map((m, idx) => ({
-          role: memberRoles(m)[0],
-          roles: memberRoles(m),
-          rank: m.rank || '',
-          name: m.name,
-          phone: idx === 0 ? (m.phone || '') : ''
-        })),
-        ativarObs: ativarObsEl ? ativarObsEl.value : ''
-      };
-      setFiscalStore(store);
-      return cia;
     }
 
     const TELEFONES_POR_CIA = {
@@ -738,7 +712,7 @@
       const baseName = (m.name || '').trim().toUpperCase();
       const rankPart = (m.rank || 'SD').trim().toUpperCase();
       const namePart = baseName
-        ? (rankPart && !baseName.startsWith(rankPart + ' ') ? `${rankPart} ${baseName}` : baseName)
+        ? (rankPart && !new RegExp(`\\b${rankPart}\\b`).test(baseName) ? `${rankPart} ${baseName}` : baseName)
         : (rankPart || '________');
       const phonePart = (idx === 0 && (m.phone || '').trim()) ? ` ${formatPhoneBR(m.phone)}` : '';
       const roles = memberRoles(m);
@@ -1070,42 +1044,230 @@ ${membersLines}${obsSection}${phonesSection}
     function copyText() {
       const text = generateMessageText();
       saveStateToStorage();
-      const fiscalCia = saveFiscalGeneration();
-      const msg = fiscalCia
-        ? `Texto copiado! Ativação da ${fiscalCia} salva para o Fiscal.`
-        : 'Texto copiado para a área de transferência!';
-      copyTextToClipboard(text, msg);
+      copyTextToClipboard(text, 'Texto copiado para a área de transferência!');
     }
 
     function sendWhatsApp() {
       const text = generateMessageText();
       saveStateToStorage();
-      saveFiscalGeneration();
       const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
       window.open(url, '_blank', 'noopener,noreferrer');
     }
 
     // ==================== ATIVAÇÃO DO FISCAL/OFICIAL ====================
-    let fiscalOfficers = { supRank: '', supName: '', supPhone: '', areaRank: '', areaName: '', areaPhone: '' };
+    // O fiscal cola as ativações das localidades num campo de texto; o site
+    // filtra as informações (CIA, VTR, equipe e OBS) e monta a ativação única.
+    let fiscalOfficers = { supRank: '', supName: '', supPhone: '', areaRank: '', areaName: '', areaPhone: '', sobreaviso: false };
+    let fiscalParsed = {};
+
+    function normalizeCiaKey(s) {
+      return (s || '').toUpperCase().replace(/[^A-Z0-9ª]/g, '');
+    }
+
+    function parseFiscalPaste(text) {
+      const result = {};
+      const ciaByNorm = {};
+      FISCAL_CIAS.forEach(c => {
+        ciaByNorm[normalizeCiaKey(c.key)] = c.key;
+        ciaByNorm[normalizeCiaKey(c.label)] = c.key;
+        (c.aliases || []).forEach(a => { ciaByNorm[normalizeCiaKey(a)] = c.key; });
+      });
+      const lines = (text || '').replace(/\r\n/g, '\n').split('\n');
+      let current = null;
+      let obsMode = false;
+      let pendingVtr = false;
+      let lastMember = null;
+
+      const startBlock = (ciaKey) => {
+        current = ciaKey;
+        if (!result[current]) {
+          result[current] = { vehicles: [], teamMembers: [], ativarObs: '' };
+        }
+        obsMode = false;
+        pendingVtr = false;
+        lastMember = null;
+      };
+
+      lines.forEach(rawLine => {
+        const line = (rawLine || '').trim();
+        if (!line) return;
+        const noStars = line.replace(/\*/g, '').trim();
+
+        // Companhia / localidade: abre um novo bloco.
+        const ciaKey = ciaByNorm[normalizeCiaKey(noStars)];
+        if (ciaKey) {
+          startBlock(ciaKey);
+          return;
+        }
+
+        // Linhas de cabeçalho, rodapé e seções: ignoram e encerram o OBS.
+        // (salvo se a linha também traz uma VTR, ex.: "EQUIPE DE SERVIÇO VTR: 13625").
+        if (/⚡|🚨|ATIVAÇÃO DO SERVIÇO|DESATIVAÇÃO DO SERVIÇO|EQUIPE DE SERVIÇO|TELEFONES ÚTEIS|DISK-DENÚNCIA|DISQUE DENÚNCIA/i.test(noStars) && !/VTR[^0-9]*[0-9]/i.test(noStars)) {
+          obsMode = false;
+          pendingVtr = false;
+          lastMember = null;
+          return;
+        }
+
+        if (!current) return;
+
+        // *OBS:* (na mesma linha ou com o texto nas linhas seguintes).
+        if (/^OBS\s*:/i.test(noStars)) {
+          const rest = noStars.replace(/^OBS\s*:\s*/i, '').trim();
+          obsMode = true;
+          lastMember = null;
+          if (rest) {
+            result[current].ativarObs = result[current].ativarObs
+              ? `${result[current].ativarObs}\n${rest}`
+              : rest;
+          }
+          return;
+        }
+
+        // VTR: "VTR: 5625", "VTR 5625", "*VTR 5625*", "VTR's 4322/12225".
+        const vtrMatch = noStars.match(/VTR[^0-9]*([0-9][0-9\/\s]*)/i);
+        if (vtrMatch) {
+          const nums = vtrMatch[1].split(/[^0-9]+/).filter(n => n.length >= 3);
+          nums.forEach(n => {
+            if (!result[current].vehicles.some(v => v.vtr === n)) {
+              result[current].vehicles.push({ vtr: n });
+            }
+          });
+          obsMode = false;
+          pendingVtr = false;
+          lastMember = null;
+          return;
+        }
+        if (/^VTR\s*:?$/i.test(noStars)) {
+          pendingVtr = true;
+          obsMode = false;
+          lastMember = null;
+          return;
+        }
+        if (pendingVtr) {
+          const nums = line.split(/[^0-9]+/).filter(n => n.length >= 3);
+          if (nums.length) {
+            nums.forEach(n => {
+              if (!result[current].vehicles.some(v => v.vtr === n)) {
+                result[current].vehicles.push({ vtr: n });
+              }
+            });
+            pendingVtr = false;
+            lastMember = null;
+            return;
+          }
+        }
+
+        // Integrante: "*CMT:*  SGT MARCOS (96) 9 8107-1549" ou "*MOT/ARM:* CB F.SILVA".
+        const memberMatch = noStars.match(/^([A-Z]+(?:\/[A-Z]+)*)\.?\s*:\s*(.+)$/);
+        if (memberMatch) {
+          let rest = memberMatch[2].trim();
+          let phone = '';
+          const phoneMatch = rest.match(/\(([^)]*)\)\s*$/);
+          if (phoneMatch) {
+            phone = phoneMatch[1].replace(/\D/g, '');
+            rest = rest.slice(0, phoneMatch.index).trim();
+          }
+          const tokens = rest.split(/\s+/).filter(Boolean);
+          let rank = '';
+          let name = rest;
+          if (tokens[0] && RANKS.includes(tokens[0].toUpperCase())) {
+            rank = tokens[0].toUpperCase();
+            name = tokens.slice(1).join(' ');
+          } else if (tokens[1] && RANKS.includes(tokens[1].toUpperCase())) {
+            rank = tokens[1].toUpperCase();
+            name = rest;
+          }
+          const member = {
+            role: memberMatch[1].split('/')[0],
+            roles: memberMatch[1].split('/'),
+            rank,
+            name,
+            phone
+          };
+          result[current].teamMembers.push(member);
+          lastMember = member;
+          obsMode = false;
+          pendingVtr = false;
+          return;
+        }
+
+        // Telefone solto na linha seguinte ao integrante (ex.: "96 992002461").
+        const barePhone = line.replace(/[^0-9]/g, '');
+        if (lastMember && !lastMember.phone && barePhone.length >= 8 && barePhone.length <= 11 && /^[\d\s()+\-]{8,17}$/.test(line)) {
+          lastMember.phone = barePhone;
+          lastMember = null;
+          return;
+        }
+        lastMember = null;
+
+        // Linhas de telefone / Disk-Denúncia: ignoram.
+        if (/^[☎️📱📲]/.test(line)) {
+          obsMode = false;
+          lastMember = null;
+          return;
+        }
+
+        // Texto do OBS (linhas seguintes ao *OBS:* ou frase de permuta solta).
+        if (obsMode || /PERMUTA/i.test(line) || /^INFORMO/i.test(line)) {
+          lastMember = null;
+          result[current].ativarObs = result[current].ativarObs
+            ? `${result[current].ativarObs}\n${line}`
+            : line;
+        }
+      });
+
+      // Remove blocos vazios (só o cabeçalho da CIA, sem VTR, equipe ou OBS).
+      Object.keys(result).forEach(k => {
+        const g = result[k];
+        if (!g.vehicles.length && !g.teamMembers.length && !(g.ativarObs || '').trim()) delete result[k];
+      });
+      return result;
+    }
+
+    function saveFiscalPaste(text) {
+      try {
+        localStorage.setItem(FISCAL_PASTE_KEY, JSON.stringify({ date: getTodayISO(), text: text || '' }));
+      } catch (e) {
+        // Ignora indisponibilidade de storage
+      }
+    }
+
+    function handleFiscalPaste(text) {
+      fiscalParsed = parseFiscalPaste(text);
+      saveFiscalPaste(text);
+      renderFiscalStatus();
+      updateFiscalPreview();
+    }
+
+    function clearFiscalPaste() {
+      const pasteEl = document.getElementById('fiscal-paste');
+      if (pasteEl) pasteEl.value = '';
+      handleFiscalPaste('');
+    }
+
+    function updateFiscalSobreaviso(checked) {
+      fiscalOfficers.sobreaviso = !!checked;
+      updateFiscalPreview();
+    }
 
     function generateFiscalMessageText() {
       const today = getTodayISO();
       const formattedDate = formatDatePtBr(today);
-      const dayData = getFiscalStore()[today] || {};
-      const officers = dayData.officers || fiscalOfficers;
+      const officers = fiscalOfficers;
 
       const officerLine = (label, rank, name, phone) => {
         const n = (name || '').trim().toUpperCase();
         const r = (rank || '').trim().toUpperCase();
         const ph = (phone || '').replace(/\D/g, '');
         const body = n ? `${r ? r + ' ' : ''}${n}${ph ? ' ' + formatPhoneBR(ph) : ''}` : '______';
-        return `*${label}:* (sobreaviso-24h) ${body}`;
+        return `*${label}:*${officers.sobreaviso ? ' (sobreaviso-24h)' : ''} ${body}`;
       };
       const supLine = officerLine('SUPERVISOR DE DIA', officers.supRank, officers.supName, officers.supPhone);
       const areaLine = officerLine('FISCAL DE ÁREA', officers.areaRank, officers.areaName, officers.areaPhone);
 
       const sections = FISCAL_CIAS.map(cia => {
-        const gen = dayData[cia.key];
+        const gen = fiscalParsed[cia.key];
         const phones = TELEFONES_POR_CIA[cia.key] || [];
         const phonesSection = phones.length ? `*DISK-DENÚNCIA:*\n${phones.join('\n')}` : '';
         if (!gen) {
@@ -1130,11 +1292,7 @@ ${membersLines}${obsSection}${phonesSection}
     }
 
     function saveFiscalOfficers() {
-      const store = getFiscalStore();
-      const today = getTodayISO();
-      if (!store[today]) store[today] = {};
-      store[today].officers = { ...fiscalOfficers };
-      setFiscalStore(store);
+      setFiscalOfficers({ ...fiscalOfficers });
     }
 
     function updateFiscalOfficer(field, value) {
@@ -1154,30 +1312,28 @@ ${membersLines}${obsSection}${phonesSection}
       const summaryEl = document.getElementById('fiscal-status-summary');
       const dateEl = document.getElementById('fiscal-date-label');
       const today = getTodayISO();
-      const dayData = getFiscalStore()[today] || {};
       if (dateEl) dateEl.textContent = formatDatePtBr(today);
-      const done = FISCAL_CIAS.filter(c => dayData[c.key]).length;
+      const done = FISCAL_CIAS.filter(c => fiscalParsed[c.key]).length;
       if (summaryEl) {
         summaryEl.textContent = done === FISCAL_CIAS.length
-          ? 'Todas as 5 localidades geradas hoje. ✅'
-          : `${done} de 5 localidades geradas hoje — faltam ${FISCAL_CIAS.length - done}.`;
+          ? 'Todas as 5 localidades encontradas no texto colado. ✅'
+          : `${done} de 5 localidades encontradas no texto colado — faltam ${FISCAL_CIAS.length - done}.`;
       }
       if (!listEl) return;
       listEl.innerHTML = FISCAL_CIAS.map(cia => {
-        const gen = dayData[cia.key];
+        const gen = fiscalParsed[cia.key];
         const link = `../ativar/?cia=${encodeURIComponent(cia.key)}`;
         if (gen) {
-          const time = new Date(gen.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
           const vtrs = (gen.vehicles || []).filter(v => (v.vtr || '').trim()).map(v => v.vtr).join('/');
           const first = (gen.teamMembers || [])[0];
           const firstText = first ? `${(first.rank || '').trim()} ${(first.name || '').trim()}`.trim() : '';
           return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/80 border border-emerald-500/25 rounded-xl px-3.5 py-3">
-            <div class="text-sm"><span class="font-bold text-emerald-400">✅ ${cia.label}</span><span class="text-slate-300"> — Gerado às ${time}${vtrs ? ` • VTR ${vtrs}` : ''}${firstText ? ` • ${firstText}` : ''}</span></div>
+            <div class="text-sm"><span class="font-bold text-emerald-400">✅ ${cia.label}</span><span class="text-slate-300"> — Encontrada no texto colado${vtrs ? ` • VTR ${vtrs}` : ''}${firstText ? ` • ${firstText}` : ''}</span></div>
             <a href="${link}" class="text-xs font-bold text-amber-400 hover:text-amber-300 whitespace-nowrap">Refazer na aba Ativar →</a>
           </div>`;
         }
         return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/80 border border-slate-700 rounded-xl px-3.5 py-3">
-          <div class="text-sm"><span class="font-bold text-amber-400">⏳ ${cia.label}</span><span class="text-slate-400"> — Falta gerar</span></div>
+          <div class="text-sm"><span class="font-bold text-amber-400">⏳ ${cia.label}</span><span class="text-slate-400"> — Não encontrada no texto colado</span></div>
           <a href="${link}" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 whitespace-nowrap">Preencher na aba Ativar →</a>
         </div>`;
       }).join('');
@@ -1203,9 +1359,10 @@ ${membersLines}${obsSection}${phonesSection}
     }
 
     function loadFiscalState() {
-      const today = getTodayISO();
-      const dayData = getFiscalStore()[today] || {};
-      if (dayData.officers) fiscalOfficers = { ...fiscalOfficers, ...dayData.officers };
+      const savedOfficers = getFiscalOfficers();
+      if (savedOfficers && typeof savedOfficers === 'object') {
+        fiscalOfficers = { ...fiscalOfficers, ...savedOfficers };
+      }
       const fieldMap = {
         supRank: 'fiscal-sup-rank', supName: 'fiscal-sup-name', supPhone: 'fiscal-sup-phone',
         areaRank: 'fiscal-area-rank', areaName: 'fiscal-area-name', areaPhone: 'fiscal-area-phone'
@@ -1217,6 +1374,17 @@ ${membersLines}${obsSection}${phonesSection}
           ? formatPhoneBR(fiscalOfficers[field] || '')
           : (fiscalOfficers[field] || '');
       });
+      const sobreavisoEl = document.getElementById('fiscal-sobreaviso');
+      if (sobreavisoEl) sobreavisoEl.checked = !!fiscalOfficers.sobreaviso;
+      // Restaura o texto colado de hoje (se a página for recarregada).
+      let pastedText = '';
+      try {
+        const savedPaste = JSON.parse(localStorage.getItem(FISCAL_PASTE_KEY) || 'null');
+        if (savedPaste && savedPaste.date === getTodayISO()) pastedText = savedPaste.text || '';
+      } catch (e) {}
+      const pasteEl = document.getElementById('fiscal-paste');
+      if (pasteEl) pasteEl.value = pastedText;
+      fiscalParsed = parseFiscalPaste(pastedText);
       renderFiscalStatus();
       updateFiscalPreview();
     }

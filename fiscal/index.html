@@ -69,10 +69,27 @@
         <!-- COLUNA ESQUERDA (7 colunas) -->
         <div class="lg:col-span-7 space-y-5">
 
+          <!-- Colar as Ativações -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+              <span class="text-xs sm:text-sm font-bold text-amber-300">📋 COLE AS ATIVAÇÕES DAS LOCALIDADES</span>
+              <button type="button" onclick="clearFiscalPaste()" class="text-xs font-semibold bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-lg transition-all">Limpar</button>
+            </div>
+            <textarea id="fiscal-paste" rows="8" oninput="handleFiscalPaste(this.value)" placeholder="Cole aqui as ativações das 5 localidades, uma após a outra, como chegam no WhatsApp. O site separa cada uma, pega VTR, equipe e informações e monta a ativação única abaixo." class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm text-white outline-none transition-all resize-y"></textarea>
+            <p class="text-xs text-slate-500">O texto colado fica salvo neste aparelho até o fim do dia, para não perder se a página for recarregada.</p>
+          </div>
+
+          <!-- Seletor de Sobreaviso -->
+          <label class="flex items-center gap-3 bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl px-4 py-3.5 shadow-lg cursor-pointer">
+            <input type="checkbox" id="fiscal-sobreaviso" onchange="updateFiscalSobreaviso(this.checked)" class="w-5 h-5 shrink-0 accent-amber-500" />
+            <span class="text-sm font-semibold text-slate-200">Serviço de sobreaviso (24h)</span>
+            <span class="text-xs text-slate-400">Marca (sobreaviso-24h) no supervisor e no fiscal de área</span>
+          </label>
+
           <!-- Supervisor de Dia -->
           <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
             <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
-              <span class="text-xs sm:text-sm font-bold text-amber-300">⭐ SUPERVISOR DE DIA (sobreaviso-24h)</span>
+              <span class="text-xs sm:text-sm font-bold text-amber-300">⭐ SUPERVISOR DE DIA</span>
             </div>
             <div class="flex flex-wrap gap-3">
               <select id="fiscal-sup-rank" onchange="updateFiscalOfficer('supRank', this.value)" class="w-28 shrink-0 bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3 py-3 text-sm text-white outline-none transition-all">
@@ -95,7 +112,7 @@
           <!-- Fiscal de Área -->
           <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
             <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
-              <span class="text-xs sm:text-sm font-bold text-amber-300">⭐ FISCAL DE ÁREA (sobreaviso-24h)</span>
+              <span class="text-xs sm:text-sm font-bold text-amber-300">⭐ FISCAL DE ÁREA</span>
             </div>
             <div class="flex flex-wrap gap-3">
               <select id="fiscal-area-rank" onchange="updateFiscalOfficer('areaRank', this.value)" class="w-28 shrink-0 bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3 py-3 text-sm text-white outline-none transition-all">
@@ -122,7 +139,7 @@
             </div>
             <p id="fiscal-status-summary" class="text-sm text-slate-300">Carregando...</p>
             <div id="fiscal-status-list" class="space-y-2.5"></div>
-            <p class="text-xs text-slate-500">Cada ativação é salva automaticamente ao copiar ou enviar no WhatsApp na aba Ativar, uma por localidade, e vale para o dia. A localidade que faltar sai em branco na mensagem, para preencher.</p>
+            <p class="text-xs text-slate-500">A localidade que não estiver no texto colado sai em branco na mensagem, para preencher.</p>
           </div>
 
           <!-- Botão Gerar -->
