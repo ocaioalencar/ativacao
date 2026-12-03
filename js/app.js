@@ -60,14 +60,14 @@
         badge.textContent = '🚨';
         badge.className = 'w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
         fixedServiceTitle.textContent = 'ATIVAÇÃO DO SERVIÇO - 24H';
-        obsWrapper.classList.add('hidden');
+        if (obsWrapper) obsWrapper.classList.add('hidden');
       } else {
         pageTitle.textContent = 'DESATIVAÇÃO DO SERVIÇO - 24H';
         pageSubtitle.textContent = 'Informe o KM final e encerre o serviço do dia.';
         badge.textContent = '🏁';
         badge.className = 'w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
         fixedServiceTitle.textContent = 'DESATIVAÇÃO DO SERVIÇO - 24H';
-        obsWrapper.classList.remove('hidden');
+        if (obsWrapper) obsWrapper.classList.remove('hidden');
       }
 
       handleCiaChange();
@@ -334,7 +334,7 @@
             : '';
           return `<div class="flex items-center gap-2">
             ${numeroHtml}
-            <input type="text" value="${escapeAttr(item.descricao || '')}" oninput="updateOccItem('${kind}', ${item.id}, 'descricao', this.value)" placeholder="${kind === 'comBO' ? 'Breve descrição' : 'Breve explicação sobre a ocorrência'}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+            <input type="text" value="${escapeAttr(item.descricao || '')}" oninput="updateOccItem('${kind}', ${item.id}, 'descricao', this.value)" placeholder="Natureza" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
             ${removeBtnHtml}
           </div>`;
         }).join('');
@@ -342,19 +342,44 @@
     }
 
     // ==================== ABORDAGENS (DESATIVAR) ====================
-    function updateAbordagem(category, inputEl) {
+    // Caixa seletora de 00 a 14; para 15 ou mais, aparece um campo para digitar.
+    function updateAbordagemSelect(category, value) {
+      abordagens[category] = value === 'outro' ? '15' : value;
+      renderAbordagens();
+      updatePreview();
+    }
+
+    function updateAbordagemCustom(category, inputEl) {
       const digits = inputEl.value.replace(/\D/g, '').slice(0, 2);
       inputEl.value = digits;
-      abordagens[category] = digits || '00';
+      abordagens[category] = digits || '15';
       updatePreview();
     }
 
     function renderAbordagens() {
-      const map = { quatroRodas: 'input-abord-quatro', duasRodas: 'input-abord-duas', pe: 'input-abord-pe' };
-      Object.entries(map).forEach(([category, id]) => {
-        const el = document.getElementById(id);
-        if (el) el.value = pad2(abordagens[category]);
-      });
+      const container = document.getElementById('abordagens-list');
+      if (!container) return; // só existe na página /desativar
+      const labels = { quatroRodas: '🚙 Veículo quatro rodas', duasRodas: '🛵 Veículo duas rodas', pe: '🧍 Pessoas a pé' };
+      container.innerHTML = Object.entries(labels).map(([category, label]) => {
+        const current = pad2(abordagens[category]);
+        const num = parseInt(current, 10) || 0;
+        const isCustom = num > 14;
+        const options = Array.from({ length: 15 }, (_, i) => {
+          const v = String(i).padStart(2, '0');
+          return `<option value="${v}" ${!isCustom && current === v ? 'selected' : ''}>${v}</option>`;
+        }).join('');
+        const customHtml = isCustom
+          ? `<input type="text" inputmode="numeric" value="${escapeAttr(abordagens[category] || '')}" oninput="updateAbordagemCustom('${category}', this)" placeholder="Digite o número" class="mt-2 w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono text-center text-white outline-none" />`
+          : '';
+        return `<div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-slate-300">${label}</label>
+          <select onchange="updateAbordagemSelect('${category}', this.value)" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm font-mono text-center text-white outline-none">
+            ${options}
+            <option value="outro" ${isCustom ? 'selected' : ''}>15+ (digitar)</option>
+          </select>
+          ${customHtml}
+        </div>`;
+      }).join('');
     }
 
     // ==================== INTEGRANTES DINÂMICOS ====================
@@ -454,8 +479,9 @@
 
     function renderTeamList() {
       const container = document.getElementById('team-list');
+      if (!container) return; // não existe na página /desativar
       const badge = document.getElementById('team-count-badge');
-      badge.textContent = `${teamMembers.length} ${teamMembers.length === 1 ? 'integrante' : 'integrantes'}`;
+      if (badge) badge.textContent = `${teamMembers.length} ${teamMembers.length === 1 ? 'integrante' : 'integrantes'}`;
 
       container.innerHTML = teamMembers.map((member, index) => {
         const isFirst = index === 0;
@@ -554,7 +580,8 @@
       const formattedDate = formatDatePtBr(dateIso);
       document.getElementById('formatted-date-badge').textContent = formattedDate;
 
-      const obs = document.getElementById('input-obs').value.trim();
+      const obsEl = document.getElementById('input-obs');
+      const obs = obsEl ? obsEl.value.trim() : '';
       const ativarObsEl = document.getElementById('input-ativar-obs');
       const ativarObs = ativarObsEl ? ativarObsEl.value.trim() : '';
 
@@ -623,6 +650,19 @@
         ? `\n\n\n${linkedPhones.join('\n')}`
         : '\n';
 
+      if (currentMode === 'desativar') {
+        return `*🚨7°BPM - ARAGUARI🚨*
+  *${ciaText}*
+
+${headerAction}${desativarSections}
+
+*EQUIPE DE SERVIÇO:*
+  
+${vehicleLines}${phonesSection}
+
+*⚡🇧🇷 ARAGUARI 🇧🇷*`;
+      }
+
       return `*🚨7°BPM - ARAGUARI🚨*
   *${ciaText}*
 
@@ -631,7 +671,7 @@ ${headerAction}
   
 ${vehicleLines}
 
-${membersLines}${desativarSections}${obsSection}${phonesSection}
+${membersLines}${obsSection}${phonesSection}
 
 *⚡🇧🇷 ARAGUARI 🇧🇷*`;
     }
@@ -671,7 +711,7 @@ ${membersLines}${desativarSections}${obsSection}${phonesSection}
         kmInicial: (vehicles[0] && vehicles[0].kmInicial) || '',
         kmFinal: (vehicles[0] && vehicles[0].kmFinal) || '',
         vehicles: vehicles.map(v => ({ id: v.id, vtr: v.vtr || '', kmInicial: v.kmInicial || '', kmFinal: v.kmFinal || '', abastecimento: v.abastecimento || 'Não houve' })),
-        obs: document.getElementById('input-obs').value,
+        obs: saveFieldValue('input-obs', 'obs'),
         ativarObs: saveFieldValue('input-ativar-obs', 'ativarObs'),
         occComBO: { has: occComBO.has, items: occComBO.items.map(i => ({ id: i.id, numero: i.numero || '', descricao: i.descricao || '' })) },
         occSemBO: { has: occSemBO.has, items: occSemBO.items.map(i => ({ id: i.id, numero: i.numero || '', descricao: i.descricao || '' })) },
@@ -709,7 +749,8 @@ ${membersLines}${desativarSections}${obsSection}${phonesSection}
           document.getElementById('custom-cia-counter').textContent = `${data.ciaOutros.length}/20`;
         }
         document.getElementById('input-date').value = data.date || '2026-12-02';
-        if (typeof data.obs === 'string') document.getElementById('input-obs').value = data.obs;
+        const obsEl = document.getElementById('input-obs');
+        if (obsEl && typeof data.obs === 'string') obsEl.value = data.obs;
         const ativarObsEl = document.getElementById('input-ativar-obs');
         if (ativarObsEl && typeof data.ativarObs === 'string') ativarObsEl.value = data.ativarObs;
 
@@ -801,7 +842,8 @@ ${membersLines}${desativarSections}${obsSection}${phonesSection}
       document.getElementById('input-custom-cia').value = '';
       document.getElementById('custom-cia-counter').textContent = '0/20';
       document.getElementById('input-date').value = getTodayISO();
-      document.getElementById('input-obs').value = '';
+      const obsEl = document.getElementById('input-obs');
+      if (obsEl) obsEl.value = '';
       const ativarObsEl = document.getElementById('input-ativar-obs');
       if (ativarObsEl) ativarObsEl.value = '';
       vehicles = [
