@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7°BPM - ARAGUARI | Ativação do Fiscal/Oficial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css" />
+  <script src="../js/tailwind-config.js"></script>
+</head>
+<body data-mode="fiscal" class="bg-gradient-to-b from-tactical-800/40 via-slate-950 to-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Toast de Notificação (substitui alert) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
+    <div class="bg-slate-900/95 backdrop-blur-md border border-amber-500/50 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+      <span id="toast-icon" class="text-emerald-400 text-lg">✓</span>
+      <span id="toast-msg" class="text-sm font-semibold">Mensagem copiada!</span>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Institucional -->
+  <header class="bg-tactical-900/90 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-30 shadow-xl">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <a href="../" class="flex items-center gap-3 group">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+          7°
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">7°BPM - ARAGUARI</h1>
+            <span class="text-[11px] bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold">24H</span>
+          </div>
+          <p class="text-xs text-slate-400">Controle Operacional • Ativação e Desativação</p>
+        </div>
+      </a>
+
+      <a id="btn-back" href="../" class="flex items-center gap-2 bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 text-sm font-semibold px-3.5 py-2 rounded-xl border border-slate-700 transition-all">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+        <span>Início</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <section id="view-fiscal" class="space-y-6">
+      <!-- Barra Superior do Modo -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-tactical-900/90 backdrop-blur-md border border-slate-800 p-4 sm:p-5 rounded-2xl shadow-lg">
+        <div class="flex items-center gap-3">
+          <div id="mode-badge" class="w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+            ⭐
+          </div>
+          <div>
+            <h2 id="form-page-title" class="text-lg sm:text-xl font-extrabold text-white">ATIVAÇÃO DO FISCAL/OFICIAL</h2>
+            <p id="form-page-subtitle" class="text-xs sm:text-sm text-slate-400">Junta as ativações das 5 localidades em uma única mensagem para o WhatsApp.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid Principal -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- COLUNA ESQUERDA (7 colunas) -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- Supervisor de Dia -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+              <span class="text-xs sm:text-sm font-bold text-amber-300">⭐ SUPERVISOR DE DIA (sobreaviso-24h)</span>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              <select id="fiscal-sup-rank" onchange="updateFiscalOfficer('supRank', this.value)" class="w-28 shrink-0 bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3 py-3 text-sm text-white outline-none transition-all">
+                <option value="">—</option>
+                <option value="CEL">CEL</option>
+                <option value="TC">TC</option>
+                <option value="MAJ">MAJ</option>
+                <option value="CAP">CAP</option>
+                <option value="TEN">TEN</option>
+                <option value="ST">ST</option>
+                <option value="SGT">SGT</option>
+                <option value="CB">CB</option>
+                <option value="SD">SD</option>
+              </select>
+              <input type="text" id="fiscal-sup-name" oninput="this.value=this.value.toUpperCase(); updateFiscalOfficer('supName', this.value)" placeholder="Nome do supervisor" class="flex-1 min-w-[140px] bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm text-white outline-none transition-all" />
+              <input type="text" inputmode="numeric" id="fiscal-sup-phone" oninput="updateFiscalOfficerPhone('supPhone', this)" placeholder="Ex: (99) 9 9999-9999" class="w-full sm:w-44 bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none transition-all" />
+            </div>
+          </div>
+
+          <!-- Fiscal de Área -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+              <span class="text-xs sm:text-sm font-bold text-amber-300">⭐ FISCAL DE ÁREA (sobreaviso-24h)</span>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              <select id="fiscal-area-rank" onchange="updateFiscalOfficer('areaRank', this.value)" class="w-28 shrink-0 bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3 py-3 text-sm text-white outline-none transition-all">
+                <option value="">—</option>
+                <option value="CEL">CEL</option>
+                <option value="TC">TC</option>
+                <option value="MAJ">MAJ</option>
+                <option value="CAP">CAP</option>
+                <option value="TEN">TEN</option>
+                <option value="ST">ST</option>
+                <option value="SGT">SGT</option>
+                <option value="CB">CB</option>
+                <option value="SD">SD</option>
+              </select>
+              <input type="text" id="fiscal-area-name" oninput="this.value=this.value.toUpperCase(); updateFiscalOfficer('areaName', this.value)" placeholder="Nome do fiscal de área" class="flex-1 min-w-[140px] bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm text-white outline-none transition-all" />
+              <input type="text" inputmode="numeric" id="fiscal-area-phone" oninput="updateFiscalOfficerPhone('areaPhone', this)" placeholder="Ex: (99) 9 9999-9999" class="w-full sm:w-44 bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none transition-all" />
+            </div>
+          </div>
+
+          <!-- Status das Ativações por Localidade -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div class="flex items-center justify-between bg-slate-950/80 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-xl">
+              <span class="text-xs sm:text-sm font-bold text-amber-300">📋 ATIVAÇÕES POR LOCALIDADE — <span id="fiscal-date-label">hoje</span></span>
+            </div>
+            <p id="fiscal-status-summary" class="text-sm text-slate-300">Carregando...</p>
+            <div id="fiscal-status-list" class="space-y-2.5"></div>
+            <p class="text-xs text-slate-500">Cada ativação é salva automaticamente ao copiar ou enviar no WhatsApp na aba Ativar, uma por localidade, e vale para o dia. A localidade que faltar sai em branco na mensagem, para preencher.</p>
+          </div>
+
+          <!-- Botão Gerar -->
+          <button type="button" onclick="generateFiscal()" class="w-full py-4 px-4 rounded-2xl bg-gradient-to-br from-amber-500 via-amber-600 to-amber-800 hover:from-amber-400 hover:to-amber-700 active:scale-[0.98] text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-xl shadow-amber-950/60 border border-amber-400/35 transition-all">
+            <span class="text-xl">⭐</span>
+            <span>GERAR ATIVAÇÃO DO FISCAL</span>
+          </button>
+        </div>
+
+        <!-- COLUNA DIREITA: PRÉVIA E AÇÕES (5 colunas) -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+          <div class="bg-tactical-900/95 backdrop-blur-md border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+            <div class="bg-slate-950/90 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Prévia em Tempo Real</span>
+              </div>
+              <span class="text-[11px] text-slate-400 font-mono">WhatsApp</span>
+            </div>
+
+            <!-- Caixa estilo WhatsApp -->
+            <div class="p-4 bg-[#0b141a]">
+              <div class="bg-[#005c4b] text-[#e9edef] rounded-2xl rounded-tl-none p-4 shadow-md border border-emerald-700/30">
+                <pre id="fiscal-preview" class="font-sans text-[13.5px] leading-relaxed whitespace-pre-wrap break-words select-all"></pre>
+              </div>
+            </div>
+
+            <!-- Botões Copiar Texto e Enviar no WhatsApp -->
+            <div class="p-4 bg-tactical-900 border-t border-slate-800 space-y-3">
+              <button type="button" onclick="copyFiscalText()" class="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>Copiar Texto</span>
+              </button>
+
+              <button type="button" onclick="sendFiscalWhatsApp()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/60 transition-all">
+                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                  <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/>
+                </svg>
+                <span>Enviar no WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Rodapé da Página -->
+  <footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-500">
+    <p>7°BPM - ARAGUARI • Controle Operacional de Serviço</p>
+    <p class="mt-2">
+      <a href="https://ocaio.vercel.app" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:text-amber-300 font-semibold">Desenvolvido por CB CAIO</a>
+      <span class="mx-2 text-slate-600">•</span>
+      <a href="https://wa.me/5596991630544" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 font-semibold">Clique aqui para contato para suporte/sugestão</a>
+    </p>
+  </footer>
+
+  <script src="../js/app.js"></script>
+</body>
+</html>

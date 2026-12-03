@@ -1,9 +1,67 @@
     // ==================== CONSTANTES E ESTADO ====================
     const STORAGE_KEY = 'bpm7_araguari_servico_v2';
 
+    // Ativação do Fiscal/Oficial: sem banco de dados — as gerações de cada
+    // localidade ficam salvas no navegador (localStorage), por dia.
+    const FISCAL_KEY = 'bpm7_fiscal_ativacoes_v1';
+    const FISCAL_CIAS = [
+      { key: '1ªCIA / PORTO-GRANDE', label: '1ª CIA/PORTO GRANDE' },
+      { key: '2ªCIA / PEDRA BRANCA', label: '2ª CIA/PEDRA BRANCA' },
+      { key: '3ªCIA / FERREIRA GOMES', label: '3ª CIA/FERREIRA GOMES' },
+      { key: '4ªCIA / TARTARUGALZINHO', label: '4ª CIA/TARTARUGALZINHO' },
+      { key: '4ªCIA / AMAPÁ', label: '4ª CIA/AMAPÁ' }
+    ];
+
+    function getFiscalStore() {
+      try {
+        return JSON.parse(localStorage.getItem(FISCAL_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function setFiscalStore(data) {
+      try {
+        localStorage.setItem(FISCAL_KEY, JSON.stringify(data));
+      } catch (e) {
+        // Ignora indisponibilidade de storage
+      }
+    }
+
+    // Salva a geração atual da aba /ativar como a última da localidade no dia.
+    // Chamado ao copiar ou enviar no WhatsApp. Retorna a CIA salva ou null.
+    function saveFiscalGeneration() {
+      if (currentMode !== 'ativar') return null;
+      const selectEl = document.getElementById('select-cia');
+      if (!selectEl) return null;
+      const cia = selectEl.value;
+      if (!FISCAL_CIAS.some(c => c.key === cia)) return null;
+      const store = getFiscalStore();
+      const today = getTodayISO();
+      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      Object.keys(store).forEach(d => { if (d < cutoff) delete store[d]; });
+      if (!store[today]) store[today] = {};
+      const ativarObsEl = document.getElementById('input-ativar-obs');
+      store[today][cia] = {
+        savedAt: new Date().toISOString(),
+        vehicles: vehicles.map(v => ({ vtr: v.vtr || '', kmInicial: v.kmInicial || '' })),
+        teamMembers: teamMembers.map((m, idx) => ({
+          role: memberRoles(m)[0],
+          roles: memberRoles(m),
+          rank: m.rank || '',
+          name: m.name,
+          phone: idx === 0 ? (m.phone || '') : ''
+        })),
+        ativarObs: ativarObsEl ? ativarObsEl.value : ''
+      };
+      setFiscalStore(store);
+      return cia;
+    }
+
     const TELEFONES_POR_CIA = {
       '1ªCIA / PORTO-GRANDE': ['☎️3234 1190', '📱96 98806 9150'],
       '2ªCIA / PEDRA BRANCA': ['📱98811-4310', '📱98403-6870'],
+      '3ªCIA / FERREIRA GOMES': ['📱99101-2238'],
       '4ªCIA / TARTARUGALZINHO': ['📱9698806-1214'],
       '4ªCIA / AMAPÁ': ['📱9698808-4630']
     };
@@ -676,6 +734,18 @@
       }).join('');
     }
 
+    function memberLine(m, idx) {
+      const baseName = (m.name || '').trim().toUpperCase();
+      const rankPart = (m.rank || 'SD').trim().toUpperCase();
+      const namePart = baseName
+        ? (rankPart && !baseName.startsWith(rankPart + ' ') ? `${rankPart} ${baseName}` : baseName)
+        : (rankPart || '________');
+      const phonePart = (idx === 0 && (m.phone || '').trim()) ? ` ${formatPhoneBR(m.phone)}` : '';
+      const roles = memberRoles(m);
+      const spacing = roles[0] === 'MOT' ? ' ' : '  ';
+      return `*${roles.join('/')}*:${spacing}${namePart}${phonePart}`;
+    }
+
     // ==================== GERAÇÃO DA MENSAGEM ====================
     function generateMessageText() {
       const selectCia = document.getElementById('select-cia').value;
@@ -712,17 +782,7 @@
         ? `*DESATIVAÇÃO DO SERVIÇO - 24H DIA ${formattedDate}`
         : `*ATIVAÇÃO DO SERVIÇO - 24H DIA ${formattedDate}`;
 
-      const membersLines = teamMembers.map((m, idx) => {
-        const baseName = (m.name || '').trim().toUpperCase();
-        const rankPart = (m.rank || 'SD').trim().toUpperCase();
-        const namePart = baseName
-          ? (rankPart && !baseName.startsWith(rankPart + ' ') ? `${rankPart} ${baseName}` : baseName)
-          : (rankPart || '________');
-        const phonePart = (idx === 0 && (m.phone || '').trim()) ? ` ${formatPhoneBR(m.phone)}` : '';
-        const roles = memberRoles(m);
-        const spacing = roles[0] === 'MOT' ? ' ' : '  ';
-        return `*${roles.join('/')}*:${spacing}${namePart}${phonePart}`;
-      }).join('\n');
+      const membersLines = teamMembers.map(memberLine).join('\n');
 
       // Seções exclusivas da desativação.
       let desativarSections = '';
@@ -983,10 +1043,7 @@ ${membersLines}${obsSection}${phonesSection}
     }
 
     // ==================== COPIAR E WHATSAPP ====================
-    function copyText() {
-      const text = generateMessageText();
-      saveStateToStorage();
-
+    function copyTextToClipboard(text, successMsg) {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
@@ -999,7 +1056,7 @@ ${membersLines}${obsSection}${phonesSection}
       try {
         const ok = document.execCommand('copy');
         if (ok) {
-          showToast('Texto copiado para a área de transferência!', '✓');
+          showToast(successMsg, '✓');
         } else {
           showToast('Selecione o texto na prévia para copiar.', 'ℹ️');
         }
@@ -1010,11 +1067,158 @@ ${membersLines}${obsSection}${phonesSection}
       document.body.removeChild(ta);
     }
 
+    function copyText() {
+      const text = generateMessageText();
+      saveStateToStorage();
+      const fiscalCia = saveFiscalGeneration();
+      const msg = fiscalCia
+        ? `Texto copiado! Ativação da ${fiscalCia} salva para o Fiscal.`
+        : 'Texto copiado para a área de transferência!';
+      copyTextToClipboard(text, msg);
+    }
+
     function sendWhatsApp() {
       const text = generateMessageText();
       saveStateToStorage();
+      saveFiscalGeneration();
       const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
       window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // ==================== ATIVAÇÃO DO FISCAL/OFICIAL ====================
+    let fiscalOfficers = { supRank: '', supName: '', supPhone: '', areaRank: '', areaName: '', areaPhone: '' };
+
+    function generateFiscalMessageText() {
+      const today = getTodayISO();
+      const formattedDate = formatDatePtBr(today);
+      const dayData = getFiscalStore()[today] || {};
+      const officers = dayData.officers || fiscalOfficers;
+
+      const officerLine = (label, rank, name, phone) => {
+        const n = (name || '').trim().toUpperCase();
+        const r = (rank || '').trim().toUpperCase();
+        const ph = (phone || '').replace(/\D/g, '');
+        const body = n ? `${r ? r + ' ' : ''}${n}${ph ? ' ' + formatPhoneBR(ph) : ''}` : '______';
+        return `*${label}:* (sobreaviso-24h) ${body}`;
+      };
+      const supLine = officerLine('SUPERVISOR DE DIA', officers.supRank, officers.supName, officers.supPhone);
+      const areaLine = officerLine('FISCAL DE ÁREA', officers.areaRank, officers.areaName, officers.areaPhone);
+
+      const sections = FISCAL_CIAS.map(cia => {
+        const gen = dayData[cia.key];
+        const phones = TELEFONES_POR_CIA[cia.key] || [];
+        const phonesSection = phones.length ? `*DISK-DENÚNCIA:*\n${phones.join('\n')}` : '';
+        if (!gen) {
+          // Localidade sem geração no dia: fica em branco para preencher.
+          return `*${cia.label}*\n*EQUIPE SERVIÇO*\n*VTR:* ______\n\n${phonesSection}\n_________________________________`;
+        }
+        const vtrLines = gen.vehicles
+          .filter(v => (v.vtr || '').trim())
+          .map(v => `*VTR ${(v.vtr || '').trim()}*`);
+        const memberLines = (gen.teamMembers || []).map(memberLine).join('\n');
+        const obsLine = (gen.ativarObs || '').trim() ? `\n${(gen.ativarObs || '').trim()}` : '';
+        return `*${cia.label}*\n*EQUIPE SERVIÇO*\n${vtrLines.join('\n')}\n${memberLines}${obsLine}\n\n${phonesSection}\n_________________________________`;
+      }).join('\n\n');
+
+      return `🚨 *7º BPM/ARAGUARI* 🚨\n*ATIVAÇÃO DO SERVIÇO - 24H*\n*DIA ${formattedDate}*\n\n${supLine}\n${areaLine}\n_________________________________\n\n${sections}\n\n*⚡🇧🇷 ARAGUARI 🇧🇷⚡*`;
+    }
+
+    function updateFiscalPreview() {
+      const previewEl = document.getElementById('fiscal-preview');
+      if (previewEl) previewEl.textContent = generateFiscalMessageText();
+      saveFiscalOfficers();
+    }
+
+    function saveFiscalOfficers() {
+      const store = getFiscalStore();
+      const today = getTodayISO();
+      if (!store[today]) store[today] = {};
+      store[today].officers = { ...fiscalOfficers };
+      setFiscalStore(store);
+    }
+
+    function updateFiscalOfficer(field, value) {
+      fiscalOfficers[field] = value;
+      updateFiscalPreview();
+    }
+
+    function updateFiscalOfficerPhone(field, inputEl) {
+      const digits = (inputEl.value || '').replace(/\D/g, '').slice(0, 11);
+      inputEl.value = formatPhoneBR(digits);
+      fiscalOfficers[field] = digits;
+      updateFiscalPreview();
+    }
+
+    function renderFiscalStatus() {
+      const listEl = document.getElementById('fiscal-status-list');
+      const summaryEl = document.getElementById('fiscal-status-summary');
+      const dateEl = document.getElementById('fiscal-date-label');
+      const today = getTodayISO();
+      const dayData = getFiscalStore()[today] || {};
+      if (dateEl) dateEl.textContent = formatDatePtBr(today);
+      const done = FISCAL_CIAS.filter(c => dayData[c.key]).length;
+      if (summaryEl) {
+        summaryEl.textContent = done === FISCAL_CIAS.length
+          ? 'Todas as 5 localidades geradas hoje. ✅'
+          : `${done} de 5 localidades geradas hoje — faltam ${FISCAL_CIAS.length - done}.`;
+      }
+      if (!listEl) return;
+      listEl.innerHTML = FISCAL_CIAS.map(cia => {
+        const gen = dayData[cia.key];
+        const link = `../ativar/?cia=${encodeURIComponent(cia.key)}`;
+        if (gen) {
+          const time = new Date(gen.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          const vtrs = (gen.vehicles || []).filter(v => (v.vtr || '').trim()).map(v => v.vtr).join('/');
+          const first = (gen.teamMembers || [])[0];
+          const firstText = first ? `${(first.rank || '').trim()} ${(first.name || '').trim()}`.trim() : '';
+          return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/80 border border-emerald-500/25 rounded-xl px-3.5 py-3">
+            <div class="text-sm"><span class="font-bold text-emerald-400">✅ ${cia.label}</span><span class="text-slate-300"> — Gerado às ${time}${vtrs ? ` • VTR ${vtrs}` : ''}${firstText ? ` • ${firstText}` : ''}</span></div>
+            <a href="${link}" class="text-xs font-bold text-amber-400 hover:text-amber-300 whitespace-nowrap">Refazer na aba Ativar →</a>
+          </div>`;
+        }
+        return `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/80 border border-slate-700 rounded-xl px-3.5 py-3">
+          <div class="text-sm"><span class="font-bold text-amber-400">⏳ ${cia.label}</span><span class="text-slate-400"> — Falta gerar</span></div>
+          <a href="${link}" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 whitespace-nowrap">Preencher na aba Ativar →</a>
+        </div>`;
+      }).join('');
+    }
+
+    function generateFiscal() {
+      renderFiscalStatus();
+      updateFiscalPreview();
+      const preview = document.getElementById('fiscal-preview');
+      if (preview) preview.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast('Ativação do Fiscal gerada!', '✅');
+    }
+
+    function copyFiscalText() {
+      saveFiscalOfficers();
+      copyTextToClipboard(generateFiscalMessageText(), 'Ativação do Fiscal copiada!');
+    }
+
+    function sendFiscalWhatsApp() {
+      saveFiscalOfficers();
+      const url = `https://wa.me/?text=${encodeURIComponent(generateFiscalMessageText())}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function loadFiscalState() {
+      const today = getTodayISO();
+      const dayData = getFiscalStore()[today] || {};
+      if (dayData.officers) fiscalOfficers = { ...fiscalOfficers, ...dayData.officers };
+      const fieldMap = {
+        supRank: 'fiscal-sup-rank', supName: 'fiscal-sup-name', supPhone: 'fiscal-sup-phone',
+        areaRank: 'fiscal-area-rank', areaName: 'fiscal-area-name', areaPhone: 'fiscal-area-phone'
+      };
+      Object.entries(fieldMap).forEach(([field, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = (field === 'supPhone' || field === 'areaPhone')
+          ? formatPhoneBR(fiscalOfficers[field] || '')
+          : (fiscalOfficers[field] || '');
+      });
+      renderFiscalStatus();
+      updateFiscalPreview();
     }
 
     // ==================== UTILITÁRIOS ====================
@@ -1048,6 +1252,20 @@ ${membersLines}${obsSection}${phonesSection}
         updateSavedBanner();
         return;
       }
+      if (mode === 'fiscal') {
+        loadFiscalState();
+        return;
+      }
       loadStateFromStorage();
+      // Link da aba do Fiscal: abre o /ativar já com a CIA escolhida.
+      try {
+        const ciaParam = new URLSearchParams(window.location.search).get('cia');
+        if (ciaParam) {
+          const select = document.getElementById('select-cia');
+          if (select && Array.from(select.options).some(o => o.value === ciaParam)) {
+            select.value = ciaParam;
+          }
+        }
+      } catch (e) {}
       applyModeUI(mode);
     });
