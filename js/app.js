@@ -158,7 +158,7 @@
     let fuelDragId = null;
 
     function fuelLevelClass(pct) {
-      if (pct <= 25) return 'low';
+      if (pct <= 15) return 'low';
       if (pct <= 50) return 'mid';
       return 'high';
     }
@@ -178,7 +178,7 @@
       const textEl = document.getElementById(`fuel-level-text-${id}`);
       const tankEl = document.getElementById(`fuel-tank-${id}`);
       const warnEl = document.getElementById(`fuel-warning-${id}`);
-      const isReserve = (typeof vehicle.fuelLevel === 'number') && vehicle.fuelLevel <= 25;
+      const isReserve = (typeof vehicle.fuelLevel === 'number') && vehicle.fuelLevel <= 15;
       if (warnEl) {
         warnEl.textContent = isReserve ? '⚠️ RESERVA' : '';
         warnEl.classList.toggle('hidden', !isReserve);
@@ -275,7 +275,7 @@
         const fuelLevel = (typeof vehicle.fuelLevel === 'number') ? vehicle.fuelLevel : null;
         const fuelPct = fuelLevel === null ? 0 : fuelLevel;
         const fuelText = fuelLevel === null ? '—' : `${fuelLevel}%`;
-        const fuelIsReserve = fuelLevel !== null && fuelLevel <= 25;
+        const fuelIsReserve = fuelLevel !== null && fuelLevel <= 15;
         const removeBtnHtml = vehicles.length > 1
           ? `<button type="button" onclick="removeVehicle(${vehicle.id})" title="Remover viatura" class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>`
           : '';
@@ -702,7 +702,7 @@
           const diff = fimNum - iniNum;
           if (fimNum > 0 && diff >= 0) lines.push(`KM rodado: ${diff.toLocaleString('pt-BR')} km`);
           lines.push(`Abastecimento: ${vehicle.abastecimento || 'Não houve'}`);
-          if (typeof vehicle.fuelLevel === 'number') lines.push(`Nível de combustível: ${vehicle.fuelLevel}%${vehicle.fuelLevel <= 25 ? ' ⚠️ RESERVA' : ''}`);
+          if (typeof vehicle.fuelLevel === 'number') lines.push(`Nível de combustível: ${vehicle.fuelLevel}%${vehicle.fuelLevel <= 15 ? ' ⚠️ RESERVA' : ''}`);
           return lines.join('\n');
         }
         return `VTR: ${vtrText}\nKM inicial: ${kmIniText}`;
