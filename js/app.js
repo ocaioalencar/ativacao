@@ -19,11 +19,20 @@
     ];
 
     const RANKS = ['CEL', 'TC', 'MAJ', 'CAP', 'TEN', 'ST', 'SGT', 'CB', 'SD'];
+    const ROLES = ['CMT', 'MOT', 'PAT', 'PERM', 'ARM'];
+
+    // Funções de um integrante (pode ter mais de uma). Compatível com dados
+    // antigos salvos, que tinham só `role` (uma função).
+    function memberRoles(m) {
+      if (Array.isArray(m.roles) && m.roles.length) return m.roles;
+      if (m.role) return [m.role];
+      return ['CMT'];
+    }
 
     let currentMode = 'home'; // 'home' | 'ativar' | 'desativar'
     let rankError = false; // true depois de tentar prosseguir com patente em "ESCOLHA"
     let teamMembers = [
-      { id: Date.now() + 1, role: 'CMT', rank: 'SGT', name: 'MARCO', phone: '96981071549' }
+      { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'SGT', name: 'MARCO', phone: '96981071549' }
     ];
 
     // ==================== NAVEGAÇÃO ====================
@@ -148,6 +157,7 @@
       teamMembers.push({
         id: Date.now() + Math.random(),
         role: 'MOT',
+        roles: ['MOT'],
         rank: '',
         name: '',
         phone: ''
@@ -166,10 +176,38 @@
       updatePreview();
     }
 
-    function updateMemberRole(id, role) {
+    function updateMemberRole(id, roleIndex, role) {
       const member = teamMembers.find(m => m.id === id);
       if (!member) return;
-      member.role = role;
+      const roles = memberRoles(member);
+      roles[roleIndex] = role;
+      member.roles = roles;
+      member.role = roles[0];
+      renderTeamList();
+      updatePreview();
+    }
+
+    function addMemberRole(id) {
+      const member = teamMembers.find(m => m.id === id);
+      if (!member) return;
+      const roles = memberRoles(member);
+      const next = ROLES.find(r => !roles.includes(r));
+      if (!next) return;
+      roles.push(next);
+      member.roles = roles;
+      renderTeamList();
+      updatePreview();
+    }
+
+    function removeMemberRole(id, roleIndex) {
+      const member = teamMembers.find(m => m.id === id);
+      if (!member) return;
+      const roles = memberRoles(member);
+      if (roles.length <= 1) return;
+      roles.splice(roleIndex, 1);
+      member.roles = roles;
+      member.role = roles[0];
+      renderTeamList();
       updatePreview();
     }
 
@@ -252,20 +290,23 @@
           `
           : '';
 
+        const roles = memberRoles(member);
+        const rolesHtml = roles.map((role, rIdx) => {
+          const available = ROLES.filter(r => r === role || !roles.includes(r));
+          const options = available.map(r => `<option value="${r}" ${r === role ? 'selected' : ''}>${r}</option>`).join('');
+          const removeRoleBtn = rIdx > 0
+            ? `<button type="button" onclick="removeMemberRole(${member.id}, ${rIdx})" title="Remover função" class="shrink-0 w-6 h-6 flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">×</button>`
+            : '';
+          return `<select onchange="updateMemberRole(${member.id}, ${rIdx}, this.value)" aria-label="Função" class="bg-tactical-800 border border-slate-700 focus:border-amber-500 rounded-lg px-2.5 py-2 text-xs font-extrabold text-amber-400 outline-none shrink-0">${options}</select>${removeRoleBtn}`;
+        }).join('');
+        const addRoleBtnHtml = roles.length < ROLES.length
+          ? `<button type="button" onclick="addMemberRole(${member.id})" title="Adicionar função" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg border border-amber-500/50 text-amber-400 font-bold text-lg hover:bg-amber-500/10 transition-colors">+</button>`
+          : '';
+
         return `
           <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 transition-all hover:border-slate-700">
-            <div class="flex items-center gap-2">
-              <select
-                onchange="updateMemberRole(${member.id}, this.value)"
-                aria-label="Função"
-                class="bg-tactical-800 border border-slate-700 focus:border-amber-500 rounded-lg px-2.5 py-2 text-xs font-extrabold text-amber-400 outline-none shrink-0"
-              >
-                <option value="CMT" ${member.role === 'CMT' ? 'selected' : ''}>CMT</option>
-                <option value="MOT" ${member.role === 'MOT' ? 'selected' : ''}>MOT</option>
-                <option value="PAT" ${member.role === 'PAT' ? 'selected' : ''}>PAT</option>
-                <option value="PERM" ${member.role === 'PERM' ? 'selected' : ''}>PERM</option>
-                <option value="ARM" ${member.role === 'ARM' ? 'selected' : ''}>ARM</option>
-              </select>
+            <div class="flex flex-wrap items-center gap-2">
+              ${rolesHtml}${addRoleBtnHtml}
 
               <select
                 onchange="updateMemberRank(${member.id}, this.value, this)"
@@ -347,8 +388,9 @@
           ? (rankPart && !baseName.startsWith(rankPart + ' ') ? `${rankPart} ${baseName}` : baseName)
           : (rankPart || '________');
         const phonePart = (idx === 0 && (m.phone || '').trim()) ? ` ${formatPhoneBR(m.phone)}` : '';
-        const spacing = m.role === 'MOT' ? ' ' : '  ';
-        return `*${m.role}*:${spacing}${namePart}${phonePart}`;
+        const roles = memberRoles(m);
+        const spacing = roles[0] === 'MOT' ? ' ' : '  ';
+        return `*${roles.join('/')}*:${spacing}${namePart}${phonePart}`;
       }).join('\n');
 
       const obsSection = (currentMode === 'desativar' && obs)
@@ -393,7 +435,8 @@ ${membersLines}${obsSection}${phonesSection}
         obs: document.getElementById('input-obs').value,
         teamMembers: teamMembers.map((m, idx) => ({
           id: m.id,
-          role: m.role,
+          role: memberRoles(m)[0],
+          roles: memberRoles(m),
           rank: m.rank || '',
           name: m.name,
           phone: idx === 0 ? (m.phone || '') : ''
@@ -434,9 +477,12 @@ ${membersLines}${obsSection}${phonesSection}
             const rankFromName = RANKS.find(r => cleanName === r || cleanName.startsWith(r + ' '));
             const rank = savedRank || rankFromName || '';
             const name = (rankFromName && !savedRank) ? cleanName.slice(rankFromName.length).trim() : cleanName;
+            const savedRoles = Array.isArray(m.roles) ? m.roles.filter(r => ROLES.includes(r)) : [];
+            const roles = savedRoles.length ? savedRoles : (m.role ? [m.role] : ['CMT']);
             return {
               id: m.id || (Date.now() + idx),
-              role: m.role || 'CMT',
+              role: roles[0],
+              roles,
               rank,
               name,
               phone: idx === 0 ? (m.phone || '').replace(/\D/g, '') : ''
@@ -477,7 +523,7 @@ ${membersLines}${obsSection}${phonesSection}
       document.getElementById('input-km-final').value = '';
       document.getElementById('input-obs').value = '';
       teamMembers = [
-        { id: Date.now() + 1, role: 'CMT', rank: '', name: '', phone: '' }
+        { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: '', name: '', phone: '' }
       ];
       handleCiaChange();
       renderTeamList();
