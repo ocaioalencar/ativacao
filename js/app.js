@@ -34,6 +34,10 @@
       { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'CB', name: 'CAIO', phone: '96991630544' }
     ];
 
+    let vehicles = [
+      { id: Date.now() + 2, vtr: '5625', kmInicial: '48.915', kmFinal: '' }
+    ];
+
     // ==================== NAVEGAÇÃO ====================
     // Navegação por páginas: / (início), /ativar/ e /desativar/.
     // Os botões são links (<a href>) no HTML; não há mais troca por hash.
@@ -43,8 +47,6 @@
       const pageSubtitle = document.getElementById('form-page-subtitle');
       const badge = document.getElementById('mode-badge');
       const fixedServiceTitle = document.getElementById('fixed-service-title');
-      const kmFinalWrapper = document.getElementById('km-final-wrapper');
-      const kmRodadoWrapper = document.getElementById('km-rodado-wrapper');
       const obsWrapper = document.getElementById('obs-wrapper');
 
       if (mode === 'ativar') {
@@ -53,8 +55,6 @@
         badge.textContent = '🚨';
         badge.className = 'w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
         fixedServiceTitle.textContent = 'ATIVAÇÃO DO SERVIÇO - 24H';
-        kmFinalWrapper.classList.add('hidden');
-        kmRodadoWrapper.classList.add('hidden');
         obsWrapper.classList.add('hidden');
       } else {
         pageTitle.textContent = 'DESATIVAÇÃO DO SERVIÇO - 24H';
@@ -62,12 +62,11 @@
         badge.textContent = '🏁';
         badge.className = 'w-11 h-11 rounded-xl flex items-center justify-center text-xl font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
         fixedServiceTitle.textContent = 'DESATIVAÇÃO DO SERVIÇO - 24H';
-        kmFinalWrapper.classList.remove('hidden');
-        kmRodadoWrapper.classList.remove('hidden');
         obsWrapper.classList.remove('hidden');
       }
 
       handleCiaChange();
+      renderVehicles();
       renderTeamList();
       updatePreview();
     }
@@ -92,23 +91,115 @@
       return `${dd}/${mm}/${year} (${weekDay} )`;
     }
 
-    function handleNumberOnlyInput(input) {
-      input.value = input.value.replace(/\D/g, '');
-      updatePreview();
-    }
-
-    function handleKmInput(input) {
-      let digits = input.value.replace(/\D/g, '');
+    function formatKmValue(value) {
+      let digits = String(value || '').replace(/\D/g, '');
       if (digits.length > 3) {
         digits = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
       }
-      input.value = digits;
-      updatePreview();
+      return digits;
     }
 
     function parseKmNumber(kmStr) {
       if (!kmStr) return 0;
       return parseInt(kmStr.replace(/\D/g, ''), 10) || 0;
+    }
+
+    // ==================== VIATURAS DINÂMICAS ====================
+    function addVehicle() {
+      vehicles.push({ id: Date.now() + Math.random(), vtr: '', kmInicial: '', kmFinal: '' });
+      renderVehicles();
+      updatePreview();
+    }
+
+    function removeVehicle(id) {
+      if (vehicles.length <= 1) {
+        showToast('Mantenha ao menos 1 viatura.', '⚠️');
+        return;
+      }
+      vehicles = vehicles.filter(v => v.id !== id);
+      renderVehicles();
+      updatePreview();
+    }
+
+    function updateVehicleVtr(id, inputEl) {
+      const vehicle = vehicles.find(v => v.id === id);
+      if (!vehicle) return;
+      const clean = inputEl.value.replace(/\D/g, '');
+      inputEl.value = clean;
+      vehicle.vtr = clean;
+      updatePreview();
+    }
+
+    function updateVehicleKm(id, field, inputEl) {
+      const vehicle = vehicles.find(v => v.id === id);
+      if (!vehicle) return;
+      const formatted = formatKmValue(inputEl.value);
+      inputEl.value = formatted;
+      vehicle[field] = formatted;
+      updatePreview();
+    }
+
+    function kmRodadoInfo(vehicle) {
+      const iniNum = parseKmNumber(vehicle.kmInicial || '');
+      const fimNum = parseKmNumber(vehicle.kmFinal || '');
+      const diff = fimNum - iniNum;
+      if (fimNum > 0 && diff >= 0) {
+        return { text: `${diff.toLocaleString('pt-BR')} km`, cls: 'w-full bg-slate-950/70 border border-emerald-500/30 rounded-xl px-3.5 py-3 text-sm font-mono text-emerald-400 font-bold' };
+      }
+      if (fimNum > 0 && diff < 0) {
+        return { text: 'KM final menor que inicial', cls: 'w-full bg-slate-950/70 border border-rose-500/40 rounded-xl px-3.5 py-3 text-xs font-mono text-rose-400 font-bold' };
+      }
+      return { text: '0 km', cls: 'w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-3 text-sm font-mono text-amber-400 font-bold' };
+    }
+
+    function updateRodadoDisplays() {
+      if (currentMode !== 'desativar') return;
+      vehicles.forEach(vehicle => {
+        const el = document.getElementById(`km-rodado-display-${vehicle.id}`);
+        if (!el) return;
+        const info = kmRodadoInfo(vehicle);
+        el.textContent = info.text;
+        el.className = info.cls;
+      });
+    }
+
+    function renderVehicles() {
+      const container = document.getElementById('vehicle-list');
+      if (!container) return;
+      container.innerHTML = vehicles.map((vehicle, index) => {
+        const isDesativar = currentMode === 'desativar';
+        const rodado = kmRodadoInfo(vehicle);
+        const removeBtnHtml = vehicles.length > 1
+          ? `<button type="button" onclick="removeVehicle(${vehicle.id})" title="Remover viatura" class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>`
+          : '';
+        const kmFinalHtml = isDesativar
+          ? `<div class="space-y-1.5">
+              <label class="block text-sm font-semibold text-rose-300">KM final:</label>
+              <input type="text" inputmode="numeric" value="${escapeAttr(vehicle.kmFinal || '')}" oninput="updateVehicleKm(${vehicle.id}, 'kmFinal', this)" placeholder="Ex: 49.120" class="w-full bg-slate-950 border border-rose-500/40 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none" />
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-sm font-semibold text-slate-400">KM rodado (Calculado)</label>
+              <div id="km-rodado-display-${vehicle.id}" class="${rodado.cls}">${rodado.text}</div>
+            </div>`
+          : '';
+        return `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">Viatura ${index + 1}</span>
+            ${removeBtnHtml}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label class="block text-sm font-semibold text-slate-200">VTR:</label>
+              <input type="text" inputmode="numeric" value="${escapeAttr(vehicle.vtr || '')}" oninput="updateVehicleVtr(${vehicle.id}, this)" placeholder="Ex: 5625" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none" />
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-sm font-semibold text-slate-200">KM inicial:</label>
+              <input type="text" inputmode="numeric" value="${escapeAttr(vehicle.kmInicial || '')}" oninput="updateVehicleKm(${vehicle.id}, 'kmInicial', this)" placeholder="Ex: 48.915" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none" />
+            </div>
+            ${kmFinalHtml}
+          </div>
+        </div>`;
+      }).join('');
     }
 
     // ==================== CIA / OUTROS ====================
@@ -347,35 +438,21 @@
       const formattedDate = formatDatePtBr(dateIso);
       document.getElementById('formatted-date-badge').textContent = formattedDate;
 
-      const vtr = document.getElementById('input-vtr').value.trim() || '5625';
-      const kmInicial = document.getElementById('input-km-inicial').value.trim() || '48.915';
-      const kmFinal = document.getElementById('input-km-final').value.trim() || '______';
       const obs = document.getElementById('input-obs').value.trim();
 
-      if (currentMode === 'desativar') {
-        const iniNum = parseKmNumber(kmInicial);
-        const fimNum = parseKmNumber(kmFinal);
-        const diff = fimNum - iniNum;
-        const rodadoEl = document.getElementById('km-rodado-display');
-        if (fimNum > 0 && diff >= 0) {
-          rodadoEl.textContent = `${diff.toLocaleString('pt-BR')} km`;
-          rodadoEl.className = 'w-full bg-slate-950/70 border border-emerald-500/30 rounded-xl px-3.5 py-3 text-sm font-mono text-emerald-400 font-bold';
-        } else if (fimNum > 0 && diff < 0) {
-          rodadoEl.textContent = 'KM final menor que inicial';
-          rodadoEl.className = 'w-full bg-slate-950/70 border border-rose-500/40 rounded-xl px-3.5 py-3 text-xs font-mono text-rose-400 font-bold';
-        } else {
-          rodadoEl.textContent = '0 km';
-          rodadoEl.className = 'w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-3 text-sm font-mono text-amber-400 font-bold';
+      const vehicleLines = vehicles.map(vehicle => {
+        const vtrText = (vehicle.vtr || '').trim() || '5625';
+        const kmIniText = (vehicle.kmInicial || '').trim() || '48.915';
+        if (currentMode === 'desativar') {
+          const kmFimText = (vehicle.kmFinal || '').trim() || '______';
+          return `VTR: ${vtrText}\nKM inicial: ${kmIniText}\nKM final: ${kmFimText}`;
         }
-      }
+        return `VTR: ${vtrText}\nKM inicial: ${kmIniText}`;
+      }).join('\n\n');
 
       const headerAction = currentMode === 'desativar'
         ? `*DESATIVAÇÃO DO SERVIÇO - 24H DIA ${formattedDate}`
         : `*ATIVAÇÃO DO SERVIÇO - 24H DIA ${formattedDate}`;
-
-      const kmSection = currentMode === 'desativar'
-        ? `KM inicial: ${kmInicial}\nKM final: ${kmFinal}`
-        : `KM inicial: ${kmInicial}`;
 
       const membersLines = teamMembers.map((m, idx) => {
         const baseName = (m.name || '').trim().toUpperCase();
@@ -404,9 +481,7 @@
 ${headerAction}
 *EQUIPE DE SERVIÇO:*
   
-VTR: ${vtr}
-
-${kmSection}
+${vehicleLines}
 
 ${membersLines}${obsSection}${phonesSection}
 
@@ -416,6 +491,7 @@ ${membersLines}${obsSection}${phonesSection}
     function updatePreview() {
       const text = generateMessageText();
       document.getElementById('whatsapp-preview').textContent = text;
+      updateRodadoDisplays();
       saveStateToStorage();
     }
 
@@ -425,9 +501,10 @@ ${membersLines}${obsSection}${phonesSection}
         ciaSelect: document.getElementById('select-cia').value,
         ciaOutros: document.getElementById('input-custom-cia').value,
         date: document.getElementById('input-date').value,
-        vtr: document.getElementById('input-vtr').value,
-        kmInicial: document.getElementById('input-km-inicial').value,
-        kmFinal: document.getElementById('input-km-final').value,
+        vtr: (vehicles[0] && vehicles[0].vtr) || '',
+        kmInicial: (vehicles[0] && vehicles[0].kmInicial) || '',
+        kmFinal: (vehicles[0] && vehicles[0].kmFinal) || '',
+        vehicles: vehicles.map(v => ({ id: v.id, vtr: v.vtr || '', kmInicial: v.kmInicial || '', kmFinal: v.kmFinal || '' })),
         obs: document.getElementById('input-obs').value,
         teamMembers: teamMembers.map((m, idx) => ({
           id: m.id,
@@ -450,8 +527,6 @@ ${membersLines}${obsSection}${phonesSection}
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
           document.getElementById('input-date').value = '2026-12-02';
-          document.getElementById('input-vtr').value = '5625';
-          document.getElementById('input-km-inicial').value = '48.915';
           return;
         }
         const data = JSON.parse(raw);
@@ -461,10 +536,24 @@ ${membersLines}${obsSection}${phonesSection}
           document.getElementById('custom-cia-counter').textContent = `${data.ciaOutros.length}/20`;
         }
         document.getElementById('input-date').value = data.date || '2026-12-02';
-        document.getElementById('input-vtr').value = data.vtr || '5625';
-        document.getElementById('input-km-inicial').value = data.kmInicial || '48.915';
-        if (typeof data.kmFinal === 'string') document.getElementById('input-km-final').value = data.kmFinal;
         if (typeof data.obs === 'string') document.getElementById('input-obs').value = data.obs;
+
+        if (Array.isArray(data.vehicles) && data.vehicles.length > 0) {
+          vehicles = data.vehicles.map((v, idx) => ({
+            id: v.id || (Date.now() + idx),
+            vtr: (v.vtr || '').replace(/\D/g, ''),
+            kmInicial: formatKmValue(v.kmInicial || ''),
+            kmFinal: formatKmValue(v.kmFinal || '')
+          }));
+        } else if (data.vtr || data.kmInicial || data.kmFinal) {
+          // Formato antigo: uma única VTR/KM salva solta.
+          vehicles = [{
+            id: Date.now() + 2,
+            vtr: (data.vtr || '').replace(/\D/g, ''),
+            kmInicial: formatKmValue(data.kmInicial || ''),
+            kmFinal: formatKmValue(data.kmFinal || '')
+          }];
+        }
 
         if (Array.isArray(data.teamMembers) && data.teamMembers.length > 0) {
           teamMembers = data.teamMembers.map((m, idx) => {
@@ -506,7 +595,8 @@ ${membersLines}${obsSection}${phonesSection}
         }
         const data = JSON.parse(raw);
         const ciaLabel = data.ciaSelect === 'OUTROS' ? (data.ciaOutros || 'OUTROS') : (data.ciaSelect || '1ªCIA / PORTO-GRANDE');
-        summary.textContent = `VTR: ${data.vtr || '5625'} • ${ciaLabel} • KM Inicial: ${data.kmInicial || '48.915'}`;
+        const firstVehicle = (Array.isArray(data.vehicles) && data.vehicles.length) ? data.vehicles[0] : data;
+        summary.textContent = `VTR: ${firstVehicle.vtr || '5625'} • ${ciaLabel} • KM Inicial: ${firstVehicle.kmInicial || '48.915'}`;
         banner.classList.remove('hidden');
       } catch (e) {
         banner.classList.add('hidden');
@@ -518,14 +608,15 @@ ${membersLines}${obsSection}${phonesSection}
       document.getElementById('input-custom-cia').value = '';
       document.getElementById('custom-cia-counter').textContent = '0/20';
       document.getElementById('input-date').value = getTodayISO();
-      document.getElementById('input-vtr').value = '';
-      document.getElementById('input-km-inicial').value = '';
-      document.getElementById('input-km-final').value = '';
       document.getElementById('input-obs').value = '';
+      vehicles = [
+        { id: Date.now() + 2, vtr: '', kmInicial: '', kmFinal: '' }
+      ];
       teamMembers = [
         { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'SD', name: '', phone: '' }
       ];
       handleCiaChange();
+      renderVehicles();
       renderTeamList();
       updatePreview();
       showToast('Campos reiniciados!', '🧹');

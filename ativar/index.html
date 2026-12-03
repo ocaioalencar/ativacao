@@ -143,59 +143,11 @@
               <span class="font-mono text-xs sm:text-sm font-bold text-slate-100">EQUIPE DE SERVIÇO:</span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <!-- VTR Editável -->
-              <div class="space-y-1.5">
-                <label for="input-vtr" class="block text-sm font-semibold text-slate-200">
-                  VTR:
-                </label>
-                <input
-                  type="text"
-                  id="input-vtr"
-                  inputmode="numeric"
-                  oninput="handleNumberOnlyInput(this)"
-                  placeholder="Ex: 5625"
-                  class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none"
-                />
-              </div>
+            <div id="vehicle-list" class="space-y-4"></div>
 
-              <!-- KM Inicial Editável -->
-              <div class="space-y-1.5">
-                <label for="input-km-inicial" class="block text-sm font-semibold text-slate-200">
-                  KM inicial:
-                </label>
-                <input
-                  type="text"
-                  id="input-km-inicial"
-                  inputmode="numeric"
-                  oninput="handleKmInput(this)"
-                  placeholder="Ex: 48.915"
-                  class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none"
-                />
-              </div>
-
-              <!-- KM Final (Apenas em desativar) -->
-              <div id="km-final-wrapper" class="hidden space-y-1.5">
-                <label for="input-km-final" class="block text-sm font-semibold text-rose-300">
-                  KM final:
-                </label>
-                <input
-                  type="text"
-                  id="input-km-final"
-                  inputmode="numeric"
-                  oninput="handleKmInput(this)"
-                  placeholder="Ex: 49.120"
-                  class="w-full bg-slate-950 border border-rose-500/40 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-3 text-sm font-mono text-white outline-none"
-                />
-              </div>
-
-              <!-- KM Rodado Calculado (Apenas em desativar) -->
-              <div id="km-rodado-wrapper" class="hidden space-y-1.5">
-                <label class="block text-sm font-semibold text-slate-400">KM rodado (Calculado)</label>
-                <div id="km-rodado-display" class="w-full bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-3 text-sm font-mono text-amber-400 font-bold">
-                  0 km
-                </div>
-              </div>
+            <button type="button" onclick="addVehicle()" class="w-full py-3 px-4 rounded-xl border-2 border-dashed border-amber-500/45 hover:border-amber-400 bg-amber-500/5 hover:bg-amber-500/10 active:scale-[0.99] text-amber-400 font-bold text-sm flex items-center justify-center gap-2 transition-all">
+              <span class="text-lg leading-none">+</span> INCLUIR VIATURA
+            </button>
             </div>
 
             <!-- Observações Opcionais (Apenas em desativar) -->
