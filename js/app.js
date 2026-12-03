@@ -619,6 +619,7 @@
 
       // Seções exclusivas da desativação.
       let desativarSections = '';
+      let djdDalSection = '';
       if (currentMode === 'desativar') {
         const comBOLines = occComBO.items
           .filter(item => (item.numero || '').trim() || (item.descricao || '').trim())
@@ -638,7 +639,9 @@
         const dalEl = document.getElementById('input-dal');
         const djdText = djdEl ? djdEl.value.trim() : '';
         const dalText = dalEl ? dalEl.value.trim() : '';
-        desativarSections = `\n\n⚡ OCORRÊNCIAS QUE GERARAM B.O: ${comBOCount}${comBOLines.length ? '\n' + comBOLines.join('\n') : ''}\n⚡ OCORRÊNCIAS QUE NÃO GERARAM B.O: ${semBOCount}${semBOLines.length ? '\n' + semBOLines.join('\n') : ''}${patrulhamentoText ? `\n\n*PATRULHAMENTO:*\n${patrulhamentoText}` : ''}\n\n*ABORDAGENS:*\n🚙 Veículo quatro rodas: ${pad2(abordagens.quatroRodas)}\n🛵 Veículo duas rodas: ${pad2(abordagens.duasRodas)}\n🧍 Pessoas a pé: ${pad2(abordagens.pe)}${`\n\n⚡ À DJD: ${djdText || 'S/A'}`}${`\n⚡ À DAL: ${dalText || 'S/A'}`}`;
+        desativarSections = `\n\n⚡ OCORRÊNCIAS QUE GERARAM B.O: ${comBOCount}${comBOLines.length ? '\n' + comBOLines.join('\n') : ''}\n⚡ OCORRÊNCIAS QUE NÃO GERARAM B.O: ${semBOCount}${semBOLines.length ? '\n' + semBOLines.join('\n') : ''}${patrulhamentoText ? `\n\n*PATRULHAMENTO:*\n${patrulhamentoText}` : ''}\n\n*ABORDAGENS:*\n🚙 Veículo quatro rodas: ${pad2(abordagens.quatroRodas)}\n🛵 Veículo duas rodas: ${pad2(abordagens.duasRodas)}\n🧍 Pessoas a pé: ${pad2(abordagens.pe)}`;
+        // À DJD / À DAL são as últimas informações, antes dos telefones.
+        djdDalSection = `\n\n⚡ À DJD: ${djdText || 'S/A'}\n⚡ À DAL: ${dalText || 'S/A'}`;
       }
 
       const obsSection = currentMode === 'desativar'
@@ -658,7 +661,7 @@ ${headerAction}${desativarSections}
 
 *EQUIPE DE SERVIÇO:*
   
-${vehicleLines}${phonesSection}
+${vehicleLines}${djdDalSection}${phonesSection}
 
 *⚡🇧🇷 ARAGUARI 🇧🇷*`;
       }
