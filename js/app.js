@@ -439,6 +439,8 @@
       document.getElementById('formatted-date-badge').textContent = formattedDate;
 
       const obs = document.getElementById('input-obs').value.trim();
+      const ativarObsEl = document.getElementById('input-ativar-obs');
+      const ativarObs = ativarObsEl ? ativarObsEl.value.trim() : '';
 
       const vehicleLines = vehicles.map(vehicle => {
         const vtrText = (vehicle.vtr || '').trim() || '5625';
@@ -466,9 +468,9 @@
         return `*${roles.join('/')}*:${spacing}${namePart}${phonePart}`;
       }).join('\n');
 
-      const obsSection = (currentMode === 'desativar' && obs)
-        ? `\n\n*OBS:* ${obs}`
-        : '';
+      const obsSection = currentMode === 'desativar'
+        ? (obs ? `\n\n*OBS:* ${obs}` : '')
+        : (ativarObs ? `\n\n*OBS:* ${ativarObs}` : '');
 
       const linkedPhones = TELEFONES_POR_CIA[selectCia];
       const phonesSection = (linkedPhones && linkedPhones.length > 0)
@@ -496,6 +498,17 @@ ${membersLines}${obsSection}${phonesSection}
     }
 
     // ==================== PERSISTÊNCIA LOCAL ====================
+    function readSavedAtivarObs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return '';
+        const data = JSON.parse(raw);
+        return typeof data.ativarObs === 'string' ? data.ativarObs : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     function saveStateToStorage() {
       const payload = {
         ciaSelect: document.getElementById('select-cia').value,
@@ -506,6 +519,7 @@ ${membersLines}${obsSection}${phonesSection}
         kmFinal: (vehicles[0] && vehicles[0].kmFinal) || '',
         vehicles: vehicles.map(v => ({ id: v.id, vtr: v.vtr || '', kmInicial: v.kmInicial || '', kmFinal: v.kmFinal || '' })),
         obs: document.getElementById('input-obs').value,
+        ativarObs: (document.getElementById('input-ativar-obs') || { value: readSavedAtivarObs() }).value,
         teamMembers: teamMembers.map((m, idx) => ({
           id: m.id,
           role: memberRoles(m)[0],
@@ -537,6 +551,8 @@ ${membersLines}${obsSection}${phonesSection}
         }
         document.getElementById('input-date').value = data.date || '2026-12-02';
         if (typeof data.obs === 'string') document.getElementById('input-obs').value = data.obs;
+        const ativarObsEl = document.getElementById('input-ativar-obs');
+        if (ativarObsEl && typeof data.ativarObs === 'string') ativarObsEl.value = data.ativarObs;
 
         if (Array.isArray(data.vehicles) && data.vehicles.length > 0) {
           vehicles = data.vehicles.map((v, idx) => ({
@@ -609,6 +625,8 @@ ${membersLines}${obsSection}${phonesSection}
       document.getElementById('custom-cia-counter').textContent = '0/20';
       document.getElementById('input-date').value = getTodayISO();
       document.getElementById('input-obs').value = '';
+      const ativarObsEl = document.getElementById('input-ativar-obs');
+      if (ativarObsEl) ativarObsEl.value = '';
       vehicles = [
         { id: Date.now() + 2, vtr: '', kmInicial: '', kmFinal: '' }
       ];

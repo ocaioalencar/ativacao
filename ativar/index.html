@@ -184,6 +184,22 @@
             </button>
           </div>
 
+          <!-- Alterações / Permutas / Informações (Opcional, apenas em ativar) -->
+          <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+            <div class="space-y-1.5">
+              <label for="input-ativar-obs" class="block text-sm font-semibold text-slate-200">
+                Alterações / Permutas / Informações <span class="text-xs text-slate-400 font-normal">(Opcional)</span>
+              </label>
+              <textarea
+                id="input-ativar-obs"
+                rows="3"
+                oninput="updatePreview()"
+                placeholder="Ex: Permuta do SD João com o CB Caio no horário da noite."
+                class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none resize-y"
+              ></textarea>
+            </div>
+          </div>
+
           <!-- Telefones Automáticos por Companhia + Rodapé Fixo -->
           <div class="bg-tactical-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
             <div id="auto-phones-box" class="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3.5 space-y-1">
