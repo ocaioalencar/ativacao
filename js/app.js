@@ -35,8 +35,13 @@
     ];
 
     let vehicles = [
-      { id: Date.now() + 2, vtr: '5625', kmInicial: '48.915', kmFinal: '' }
+      { id: Date.now() + 2, vtr: '5625', kmInicial: '48.915', kmFinal: '', abastecimento: 'Não houve' }
     ];
+
+    // Relatório da desativação: ocorrências (com/sem BO) e abordagens.
+    let occComBO = { has: false, items: [{ id: Date.now() + 3, numero: '', descricao: '' }] };
+    let occSemBO = { has: false, items: [{ id: Date.now() + 4, numero: '', descricao: '' }] };
+    let abordagens = { quatroRodas: '00', duasRodas: '00', pe: '00' };
 
     // ==================== NAVEGAÇÃO ====================
     // Navegação por páginas: / (início), /ativar/ e /desativar/.
@@ -67,6 +72,8 @@
 
       handleCiaChange();
       renderVehicles();
+      renderOcorrencias();
+      renderAbordagens();
       renderTeamList();
       updatePreview();
     }
@@ -106,7 +113,7 @@
 
     // ==================== VIATURAS DINÂMICAS ====================
     function addVehicle() {
-      vehicles.push({ id: Date.now() + Math.random(), vtr: '', kmInicial: '', kmFinal: '' });
+      vehicles.push({ id: Date.now() + Math.random(), vtr: '', kmInicial: '', kmFinal: '', abastecimento: 'Não houve' });
       renderVehicles();
       updatePreview();
     }
@@ -136,6 +143,13 @@
       const formatted = formatKmValue(inputEl.value);
       inputEl.value = formatted;
       vehicle[field] = formatted;
+      updatePreview();
+    }
+
+    function updateVehicleAbastecimento(id, value) {
+      const vehicle = vehicles.find(v => v.id === id);
+      if (!vehicle) return;
+      vehicle.abastecimento = value;
       updatePreview();
     }
 
@@ -180,6 +194,13 @@
             <div class="space-y-1.5">
               <label class="block text-sm font-semibold text-slate-400">KM rodado (Calculado)</label>
               <div id="km-rodado-display-${vehicle.id}" class="${rodado.cls}">${rodado.text}</div>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block text-sm font-semibold text-slate-200">Abastecimento:</label>
+              <select onchange="updateVehicleAbastecimento(${vehicle.id}, this.value)" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm text-white outline-none">
+                <option value="Não houve" ${vehicle.abastecimento === 'Não houve' ? 'selected' : ''}>Não houve</option>
+                <option value="Sim (30L)" ${vehicle.abastecimento === 'Sim (30L)' ? 'selected' : ''}>Sim (30L)</option>
+              </select>
             </div>`
           : '';
         return `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-3">
@@ -239,6 +260,101 @@
       }
       document.getElementById('custom-cia-counter').textContent = `${input.value.length}/20`;
       updatePreview();
+    }
+
+    function pad2(value) {
+      const digits = String(value || '').replace(/\D/g, '').slice(0, 2);
+      return digits.padStart(2, '0');
+    }
+
+    // ==================== OCORRÊNCIAS (DESATIVAR) ====================
+    function occState(kind) {
+      return kind === 'comBO' ? occComBO : occSemBO;
+    }
+
+    function normalizeOcc(saved) {
+      const items = Array.isArray(saved.items) && saved.items.length
+        ? saved.items.map((i, idx) => ({ id: i.id || (Date.now() + idx), numero: i.numero || '', descricao: i.descricao || '' }))
+        : [{ id: Date.now() + Math.random(), numero: '', descricao: '' }];
+      return { has: !!saved.has, items };
+    }
+
+    function updateOccHas(kind, value) {
+      const state = occState(kind);
+      state.has = value === 'sim';
+      renderOcorrencias();
+      updatePreview();
+    }
+
+    function addOccItem(kind) {
+      const state = occState(kind);
+      state.items.push({ id: Date.now() + Math.random(), numero: '', descricao: '' });
+      renderOcorrencias();
+      updatePreview();
+    }
+
+    function removeOccItem(kind, id) {
+      const state = occState(kind);
+      if (state.items.length <= 1) {
+        state.items[0] = { id: state.items[0].id, numero: '', descricao: '' };
+      } else {
+        state.items = state.items.filter(item => item.id !== id);
+      }
+      renderOcorrencias();
+      updatePreview();
+    }
+
+    function updateOccItem(kind, id, field, value) {
+      const state = occState(kind);
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item[field] = value;
+      updatePreview();
+    }
+
+    function renderOcorrencias() {
+      [['comBO', 'occ-com-bo'], ['semBO', 'occ-sem-bo']].forEach(([kind, prefix]) => {
+        const state = occState(kind);
+        const selectEl = document.getElementById(`select-${prefix}`);
+        const listEl = document.getElementById(`${prefix}-list`);
+        const addBtn = document.getElementById(`${prefix}-add`);
+        if (!selectEl || !listEl || !addBtn) return; // só existe na página /desativar
+        selectEl.value = state.has ? 'sim' : 'nao';
+        addBtn.classList.toggle('hidden', !state.has);
+        if (!state.has) {
+          listEl.innerHTML = '';
+          return;
+        }
+        listEl.innerHTML = state.items.map(item => {
+          const removeBtnHtml = state.items.length > 1
+            ? `<button type="button" onclick="removeOccItem('${kind}', ${item.id})" title="Remover ocorrência" class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>`
+            : '';
+          const numeroHtml = kind === 'comBO'
+            ? `<input type="text" inputmode="numeric" value="${escapeAttr(item.numero || '')}" oninput="updateOccItem('${kind}', ${item.id}, 'numero', this.value)" placeholder="Nº do BO" class="w-28 shrink-0 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm font-mono text-white outline-none" />`
+            : '';
+          return `<div class="flex items-center gap-2">
+            ${numeroHtml}
+            <input type="text" value="${escapeAttr(item.descricao || '')}" oninput="updateOccItem('${kind}', ${item.id}, 'descricao', this.value)" placeholder="${kind === 'comBO' ? 'Breve descrição' : 'Breve explicação sobre a ocorrência'}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+            ${removeBtnHtml}
+          </div>`;
+        }).join('');
+      });
+    }
+
+    // ==================== ABORDAGENS (DESATIVAR) ====================
+    function updateAbordagem(category, inputEl) {
+      const digits = inputEl.value.replace(/\D/g, '').slice(0, 2);
+      inputEl.value = digits;
+      abordagens[category] = digits || '00';
+      updatePreview();
+    }
+
+    function renderAbordagens() {
+      const map = { quatroRodas: 'input-abord-quatro', duasRodas: 'input-abord-duas', pe: 'input-abord-pe' };
+      Object.entries(map).forEach(([category, id]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = pad2(abordagens[category]);
+      });
     }
 
     // ==================== INTEGRANTES DINÂMICOS ====================
@@ -447,7 +563,13 @@
         const kmIniText = (vehicle.kmInicial || '').trim() || '48.915';
         if (currentMode === 'desativar') {
           const kmFimText = (vehicle.kmFinal || '').trim() || '______';
-          return `VTR: ${vtrText}\nKM inicial: ${kmIniText}\nKM final: ${kmFimText}`;
+          const lines = [`VTR: ${vtrText}`, `KM inicial: ${kmIniText}`, `KM final: ${kmFimText}`];
+          const iniNum = parseKmNumber(vehicle.kmInicial || '');
+          const fimNum = parseKmNumber(vehicle.kmFinal || '');
+          const diff = fimNum - iniNum;
+          if (fimNum > 0 && diff >= 0) lines.push(`KM rodado: ${diff.toLocaleString('pt-BR')} km`);
+          lines.push(`Abastecimento: ${vehicle.abastecimento || 'Não houve'}`);
+          return lines.join('\n');
         }
         return `VTR: ${vtrText}\nKM inicial: ${kmIniText}`;
       }).join('\n\n');
@@ -468,6 +590,30 @@
         return `*${roles.join('/')}*:${spacing}${namePart}${phonePart}`;
       }).join('\n');
 
+      // Seções exclusivas da desativação.
+      let desativarSections = '';
+      if (currentMode === 'desativar') {
+        const comBOLines = occComBO.items
+          .filter(item => (item.numero || '').trim() || (item.descricao || '').trim())
+          .map(item => {
+            const numero = (item.numero || '').trim();
+            const descricao = (item.descricao || '').trim();
+            return numero ? `BO ${numero}: ${descricao}` : descricao;
+          });
+        const semBOLines = occSemBO.items
+          .filter(item => (item.descricao || '').trim())
+          .map(item => (item.descricao || '').trim());
+        const comBOCount = occComBO.has ? pad2(comBOLines.length) : '00';
+        const semBOCount = occSemBO.has ? pad2(semBOLines.length) : '00';
+        const patrulhamentoEl = document.getElementById('input-patrulhamento');
+        const patrulhamentoText = patrulhamentoEl ? patrulhamentoEl.value.trim() : '';
+        const djdEl = document.getElementById('input-djd');
+        const dalEl = document.getElementById('input-dal');
+        const djdText = djdEl ? djdEl.value.trim() : '';
+        const dalText = dalEl ? dalEl.value.trim() : '';
+        desativarSections = `\n\n⚡ OCORRÊNCIAS QUE GERARAM B.O: ${comBOCount}${comBOLines.length ? '\n' + comBOLines.join('\n') : ''}\n⚡ OCORRÊNCIAS QUE NÃO GERARAM B.O: ${semBOCount}${semBOLines.length ? '\n' + semBOLines.join('\n') : ''}${patrulhamentoText ? `\n\n*PATRULHAMENTO:*\n${patrulhamentoText}` : ''}\n\n*ABORDAGENS:*\n🚙 Veículo quatro rodas: ${pad2(abordagens.quatroRodas)}\n🛵 Veículo duas rodas: ${pad2(abordagens.duasRodas)}\n🧍 Pessoas a pé: ${pad2(abordagens.pe)}${djdText ? `\n\n⚡ À DJD: ${djdText}` : ''}${dalText ? `\n⚡ À DAL: ${dalText}` : ''}`;
+      }
+
       const obsSection = currentMode === 'desativar'
         ? (obs ? `\n\n*OBS:* ${obs}` : '')
         : (ativarObs ? `\n\n*OBS:* ${ativarObs}` : '');
@@ -485,7 +631,7 @@ ${headerAction}
   
 ${vehicleLines}
 
-${membersLines}${obsSection}${phonesSection}
+${membersLines}${desativarSections}${obsSection}${phonesSection}
 
 *⚡🇧🇷 ARAGUARI 🇧🇷*`;
     }
@@ -498,15 +644,22 @@ ${membersLines}${obsSection}${phonesSection}
     }
 
     // ==================== PERSISTÊNCIA LOCAL ====================
-    function readSavedAtivarObs() {
+    function savedField(key) {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return '';
         const data = JSON.parse(raw);
-        return typeof data.ativarObs === 'string' ? data.ativarObs : '';
+        return typeof data[key] === 'string' ? data[key] : '';
       } catch (e) {
         return '';
       }
+    }
+
+    // Valor de um campo que só existe numa das páginas: usa o campo quando
+    // existe, senão preserva o que já estava salvo.
+    function saveFieldValue(id, key) {
+      const el = document.getElementById(id);
+      return el ? el.value : savedField(key);
     }
 
     function saveStateToStorage() {
@@ -517,9 +670,15 @@ ${membersLines}${obsSection}${phonesSection}
         vtr: (vehicles[0] && vehicles[0].vtr) || '',
         kmInicial: (vehicles[0] && vehicles[0].kmInicial) || '',
         kmFinal: (vehicles[0] && vehicles[0].kmFinal) || '',
-        vehicles: vehicles.map(v => ({ id: v.id, vtr: v.vtr || '', kmInicial: v.kmInicial || '', kmFinal: v.kmFinal || '' })),
+        vehicles: vehicles.map(v => ({ id: v.id, vtr: v.vtr || '', kmInicial: v.kmInicial || '', kmFinal: v.kmFinal || '', abastecimento: v.abastecimento || 'Não houve' })),
         obs: document.getElementById('input-obs').value,
-        ativarObs: (document.getElementById('input-ativar-obs') || { value: readSavedAtivarObs() }).value,
+        ativarObs: saveFieldValue('input-ativar-obs', 'ativarObs'),
+        occComBO: { has: occComBO.has, items: occComBO.items.map(i => ({ id: i.id, numero: i.numero || '', descricao: i.descricao || '' })) },
+        occSemBO: { has: occSemBO.has, items: occSemBO.items.map(i => ({ id: i.id, numero: i.numero || '', descricao: i.descricao || '' })) },
+        abordagens: { ...abordagens },
+        patrulhamento: saveFieldValue('input-patrulhamento', 'patrulhamento'),
+        djd: saveFieldValue('input-djd', 'djd'),
+        dal: saveFieldValue('input-dal', 'dal'),
         teamMembers: teamMembers.map((m, idx) => ({
           id: m.id,
           role: memberRoles(m)[0],
@@ -554,12 +713,29 @@ ${membersLines}${obsSection}${phonesSection}
         const ativarObsEl = document.getElementById('input-ativar-obs');
         if (ativarObsEl && typeof data.ativarObs === 'string') ativarObsEl.value = data.ativarObs;
 
+        if (data.occComBO) occComBO = normalizeOcc(data.occComBO);
+        if (data.occSemBO) occSemBO = normalizeOcc(data.occSemBO);
+        if (data.abordagens) {
+          abordagens = {
+            quatroRodas: pad2(data.abordagens.quatroRodas),
+            duasRodas: pad2(data.abordagens.duasRodas),
+            pe: pad2(data.abordagens.pe)
+          };
+        }
+        const patrulhamentoEl = document.getElementById('input-patrulhamento');
+        if (patrulhamentoEl && typeof data.patrulhamento === 'string') patrulhamentoEl.value = data.patrulhamento;
+        const djdEl = document.getElementById('input-djd');
+        if (djdEl && typeof data.djd === 'string') djdEl.value = data.djd;
+        const dalEl = document.getElementById('input-dal');
+        if (dalEl && typeof data.dal === 'string') dalEl.value = data.dal;
+
         if (Array.isArray(data.vehicles) && data.vehicles.length > 0) {
           vehicles = data.vehicles.map((v, idx) => ({
             id: v.id || (Date.now() + idx),
             vtr: (v.vtr || '').replace(/\D/g, ''),
             kmInicial: formatKmValue(v.kmInicial || ''),
-            kmFinal: formatKmValue(v.kmFinal || '')
+            kmFinal: formatKmValue(v.kmFinal || ''),
+            abastecimento: (v.abastecimento === 'Sim (30L)' ? 'Sim (30L)' : 'Não houve')
           }));
         } else if (data.vtr || data.kmInicial || data.kmFinal) {
           // Formato antigo: uma única VTR/KM salva solta.
@@ -567,7 +743,8 @@ ${membersLines}${obsSection}${phonesSection}
             id: Date.now() + 2,
             vtr: (data.vtr || '').replace(/\D/g, ''),
             kmInicial: formatKmValue(data.kmInicial || ''),
-            kmFinal: formatKmValue(data.kmFinal || '')
+            kmFinal: formatKmValue(data.kmFinal || ''),
+            abastecimento: 'Não houve'
           }];
         }
 
@@ -628,13 +805,24 @@ ${membersLines}${obsSection}${phonesSection}
       const ativarObsEl = document.getElementById('input-ativar-obs');
       if (ativarObsEl) ativarObsEl.value = '';
       vehicles = [
-        { id: Date.now() + 2, vtr: '', kmInicial: '', kmFinal: '' }
+        { id: Date.now() + 2, vtr: '', kmInicial: '', kmFinal: '', abastecimento: 'Não houve' }
       ];
+      occComBO = { has: false, items: [{ id: Date.now() + 3, numero: '', descricao: '' }] };
+      occSemBO = { has: false, items: [{ id: Date.now() + 4, numero: '', descricao: '' }] };
+      abordagens = { quatroRodas: '00', duasRodas: '00', pe: '00' };
+      const patrulhamentoEl = document.getElementById('input-patrulhamento');
+      if (patrulhamentoEl) patrulhamentoEl.value = '';
+      const djdEl = document.getElementById('input-djd');
+      if (djdEl) djdEl.value = '';
+      const dalEl = document.getElementById('input-dal');
+      if (dalEl) dalEl.value = '';
       teamMembers = [
         { id: Date.now() + 1, role: 'CMT', roles: ['CMT'], rank: 'SD', name: '', phone: '' }
       ];
       handleCiaChange();
       renderVehicles();
+      renderOcorrencias();
+      renderAbordagens();
       renderTeamList();
       updatePreview();
       showToast('Campos reiniciados!', '🧹');
