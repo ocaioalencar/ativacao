@@ -608,12 +608,21 @@
       updatePreview();
     }
 
+    function formatPhoneBR(value) {
+      const digits = String(value || '').replace(/\D/g, '').slice(0, 11);
+      if (!digits) return '';
+      if (digits.length <= 2) return `(${digits}`;
+      if (digits.length <= 3) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+      if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2, 3)} ${digits.slice(3)}`;
+      return `(${digits.slice(0, 2)}) ${digits.slice(2, 3)} ${digits.slice(3, 7)}-${digits.slice(7)}`;
+    }
+
     function updateMemberPhone(id, inputEl) {
       const member = teamMembers.find(m => m.id === id);
       if (!member) return;
-      const cleanPhone = inputEl.value.replace(/\D/g, '');
-      inputEl.value = cleanPhone;
-      member.phone = cleanPhone;
+      const digits = inputEl.value.replace(/\D/g, '').slice(0, 11);
+      inputEl.value = formatPhoneBR(digits);
+      member.phone = digits;
       updatePreview();
     }
 
@@ -631,9 +640,10 @@
               <input
                 type="tel"
                 inputmode="numeric"
-                value="${escapeAttr(member.phone || '')}"
+                value="${escapeAttr(formatPhoneBR(member.phone || ''))}"
                 oninput="updateMemberPhone(${member.id}, this)"
-                placeholder="Ex: 96981071549"
+                placeholder="Ex: (96) 9 8107-1549"
+                maxlength="16"
                 class="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-lg px-3 py-1.5 text-xs font-mono text-white outline-none"
               />
             </div>
@@ -728,7 +738,7 @@
 
       const membersLines = teamMembers.map((m, idx) => {
         const namePart = (m.name || '').trim().toUpperCase() || '________';
-        const phonePart = (idx === 0 && (m.phone || '').trim()) ? ` (${m.phone.trim()} )` : '';
+        const phonePart = (idx === 0 && (m.phone || '').trim()) ? ` ${formatPhoneBR(m.phone)}` : '';
         const spacing = m.role === 'MOT' ? ' ' : '  ';
         return `*${m.role}*:${spacing}${namePart}${phonePart}`;
       }).join('\n');
